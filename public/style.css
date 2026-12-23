@@ -3620,3 +3620,93 @@ body.quiet-work #app .project-layout>main{max-height:100dvh}
 #app #visit-list .recent-link:is(:hover,:focus-visible){background:var(--st-active);color:var(--st-accent)}
 #visit-list .icon{flex:none;width:15px;height:15px}
 @media(max-width:600px){#app .top-actions .visit-toggle{width:24px}}
+
+/* Projektstart */
+#app .jp-main{padding:0;min-width:0;background:var(--st-card);overflow:auto}
+.jp-shell,.jp-shell *{box-sizing:border-box}
+.jp-shell{max-width:930px;margin:auto;padding:16px clamp(16px,4vw,48px) 25px;display:grid;grid-template-rows:auto minmax(240px,41%) minmax(340px,1fr);height:100%;min-height:666px;gap:12px}
+.jp-shell button,.jp-companies button,.jp-org-form button,.jp-name,.jp-rename button,.jp-company-back,.jp-recipients button{border:0;background:none;color:inherit;padding:7px 10px;font:inherit;cursor:pointer;border-radius:7px;display:inline-flex;align-items:center;gap:7px}
+.jp-shell button:hover,.jp-companies button:hover,.jp-org-form button:hover,.jp-name:hover,.jp-company-back:hover,.jp-recipients button:hover{background:var(--st-active);color:var(--st-accent)}
+.jp-shell header,.jp-shell header>div,.jp-line,.jp-shell footer,.jp-rename,.jp-org-form>div{display:flex;align-items:center;justify-content:space-between;gap:9px;min-width:0}
+.jp-shell header{font-size:13px;color:var(--muted)}
+.jp-shell header>div:last-child{flex:none}
+.jp-shell header strong,.jp-checks small,.jp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.jp-shell header strong,.jp-checks b{font-weight:550}
+.jp-overview{padding:clamp(16px,3vh,28px) clamp(15px,3vw,32px);border:1px solid var(--line);border-radius:16px;background:radial-gradient(#9b97791c 1px,transparent 1px) 0 0/18px 18px,var(--st-rail);display:flex;flex-direction:column;justify-content:center;gap:13px}
+.jp-shell .jp-line>b{font-size:21px;font-weight:580;letter-spacing:-.03em}
+.jp-shell small,.jp-org-form small,.jp-companies small{color:var(--muted);font-size:12px;line-height:1.55;display:block}
+.jp-overview progress{appearance:none;display:block;height:4px;width:100%;border:0;border-radius:8px;overflow:hidden;background:var(--line);accent-color:var(--st-accent)}
+.jp-overview progress::-webkit-progress-bar{background:var(--line)}
+.jp-overview progress::-webkit-progress-value{background:var(--st-accent)}
+.jp-checks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.jp-checks button{padding:11px 9px;text-align:left;gap:10px;font-size:13px}
+.jp-checks button>div{min-width:0}
+.jp-checks button>span{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--st-card);font-size:12px;color:var(--muted)}
+.jp-checks .done>span,.jp-checks .current{background:var(--st-active);color:var(--st-accent)}
+.jp-checks .current>span,#app .jp-primary{color:var(--st-card);background:var(--st-accent)}
+.jp-chat{min-height:0;display:flex;flex-direction:column;gap:10px}
+.jp-thread{overflow:auto;min-height:76px;flex:1;padding:6px;display:flex;flex-direction:column;gap:15px}
+.jp-exchange,.jp-ask{overflow-wrap:anywhere;flex:none;line-height:1.5}
+.jp-exchange{display:grid;gap:8px;color:var(--muted);font-size:13px}
+.jp-exchange button{justify-self:end;background:var(--st-rail);padding:10px 16px;max-width:82%;text-align:left}
+.jp-ask{margin-top:auto;display:flex;align-items:center;gap:11px;font-size:17px;letter-spacing:-.015em}
+.jp-ask b{font-weight:550}
+.jp-ask .icon{height:31px;width:31px;padding:7px;border-radius:10px;background:var(--st-active);color:var(--st-accent)}
+#jp-form{display:grid;gap:11px;border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 20px #19241607;padding:15px;overflow:auto;max-height:70%;margin:0}
+#jp-form:focus-within,.jp-org-form:focus-within{border-color:color-mix(in srgb,var(--st-accent) 46%,var(--line))}
+#jp-form [role=alert]:empty,#jp-form [hidden],#app .jp-begin[hidden]{display:none}
+#jp-form [role=alert]{color:light-dark(#a03c32,#ffbbaa);font-size:13px}
+#jp-form label{margin:0;font:inherit}
+#jp-form :is(input:not([type=checkbox],[type=radio]),textarea),.jp-rename input,#app .jp-org-form :is(input,select){margin:0;padding:9px 10px;display:block;min-width:0;width:100%;font:inherit;background:var(--st-card);border:1px solid var(--line);border-radius:7px;color:inherit;outline-color:var(--st-accent)}
+#jp-form textarea{resize:vertical;line-height:1.5}
+.jp-shell:not(.manual) #jp-form>.jp-field :is(input,textarea){border:0;box-shadow:none;outline:0;font-size:16px;padding:6px 4px}
+.jp-shell:not(.manual) #jp-form>.jp-field>span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.jp-shell footer>span{flex:1}
+#app .jp-primary{font-size:13px;padding:10px 16px;justify-content:center;font-weight:550}
+#app .jp-primary:hover{filter:brightness(1.12)}
+.jp-method,.jp-chips,.jp-invites,.jp-field{display:flex;gap:8px;flex-wrap:wrap}
+.jp-invites,.jp-field{display:grid;min-width:0}
+#jp-form .jp-method label,#jp-form .jp-chip,#jp-form .jp-team{display:flex;align-items:center;gap:7px;padding:8px 11px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:13px}
+#jp-form .jp-method label{flex:1;min-width:170px;padding:15px}
+#jp-form input:is([type=checkbox],[type=radio]){width:15px;height:15px;accent-color:var(--st-accent);margin:0}
+#jp-form .jp-chip input{position:absolute;opacity:0}
+#jp-form .jp-chip:focus-within{outline:2px solid var(--st-accent)}
+.jp-chip:not(:has(:checked)) .icon:last-child{display:none}
+#jp-form label:has(input:checked){background:var(--st-active);color:var(--st-accent);border-color:transparent}
+.jp-shell.manual{display:block;height:auto}
+.jp-shell.manual #jp-form{max-height:none;overflow:visible;margin-top:18px}
+.jp-shell.manual fieldset{margin:0;border:0;border-bottom:1px solid var(--line);padding:8px 0 16px;min-width:0}
+.jp-shell.manual legend{font-weight:580;font-size:14px}
+.jp-shell.manual fieldset>.jp-field>span{display:none}
+.jp-shell.manual .jp-team{margin-bottom:10px!important}
+.jp-name{display:block;padding:4px;color:inherit;max-width:42%}
+.jp-name .icon{margin-left:7px;vertical-align:middle;width:12px}
+.jp-rename{max-width:100%;min-width:0;gap:2px}
+.jp-rename input{height:32px}
+.jp-companies{overflow:auto!important}
+.jp-company-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:16px;max-width:1200px;margin:26px auto}
+.jp-company-grid section,.jp-company-grid>button{display:flex;flex-direction:column;align-items:stretch;gap:8px;border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0;overflow-wrap:anywhere}
+.jp-company-grid header{display:flex;align-items:center;gap:12px;font-size:16px}
+.jp-company-grid header .icon{padding:9px;width:37px;height:37px;border-radius:11px;background:var(--st-active);color:var(--st-accent);flex:none}
+.jp-company-grid .jp-chart-link{justify-content:space-between;border-top:1px solid var(--line);border-radius:0;text-align:left;padding-block:12px}
+.jp-company-grid [data-chart-add]{color:var(--st-accent);font-size:13px}
+.jp-company-grid>button{align-items:center;justify-content:center;min-height:130px;border-style:dashed}
+.jp-company-back{align-self:flex-start;margin:5px 12px;color:var(--muted);font-size:13px}
+.jp-org-form{padding:12px;display:flex;gap:9px;align-items:center;border:1px solid var(--line);border-radius:12px;background:var(--st-card);box-shadow:0 6px 24px #1924160d;z-index:10;font-size:13px}
+.jp-chart-form{margin:12px auto;width:min(94%,680px)}
+.jp-chart-form small{min-width:100px}
+.jp-org-entry{position:absolute;display:grid;gap:10px;width:min(320px,96%)}
+#app .jp-org-form select{min-height:34px}
+#app .jp-org-form [name=title]{font-weight:550}
+#app .jp-begin{padding:12px;border:1px solid var(--line);background:var(--st-card);border-radius:9px}
+@media(max-width:740px){
+ .jp-shell{display:flex;flex-direction:column;padding:10px;min-height:100%;height:auto}
+ .jp-shell header{flex-wrap:wrap;gap:3px}.jp-shell header>div:last-child{width:100%;font-size:12px}
+ .jp-checks{grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+ .jp-checks button{padding:7px 4px;gap:5px;font-size:12px}
+ .jp-checks button>span{width:20px;height:20px;font-size:10px}
+ .jp-overview{padding:12px;gap:7px}.jp-thread{min-height:88px;max-height:180px;flex:auto}
+ #jp-form{max-height:none;padding:10px}.jp-chat{flex:1}
+ .jp-ask{font-size:15px}.jp-chart-form{flex-wrap:wrap}
+ #jp-form .jp-chip{padding:7px 8px;font-size:12px}
+}

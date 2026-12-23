@@ -667,3 +667,47 @@ export function timerElapsed(timer,now=Date.now()){
 export function timerChoices(project,actor){
  return project.closedAt?[]:project.items.filter(i=>!i.archivedAt&&['work_package','task'].includes(i.type)&&[i.assignee,i.responsible].includes(actor));
 }
+
+export const proposition={
+ headline:'Vom leeren Blatt',accent:'zum Projektplan.',
+ description:'Verbinde Aufgaben auf einer freien Fläche. Dein Team arbeitet in Kanban, du siehst den Fortschritt direkt im Grid. Budget und Zeitplanung ergänzt ihr bei Bedarf.'
+};
+
+export function demoPlans(data){
+ for(const p of data.projects){
+  const scrum=p.method==='agile';
+  const pages=scrum?['Backlog','Kanban','Canvas','notes','risks','Dashboard']:['Canvas','Kanban','Gantt','notes','finances','risks','Dashboard'];
+  const labels={Canvas:'Grid',notes:'Teamnotizen',finances:'Budget',Dashboard:'Projektübersicht',risks:'Risiken'};
+  p.modules=pages.map(type=>({type,id:type,title:labels[type]||type,scope:'',folder:'',views:type==='notes'?[]:['native']}));
+  const titles=scrum?['Retourenlabel per QR-Code','Abholung im Kundenkonto buchen','Teilrückerstattung anzeigen','Umtausch statt Erstattung anbieten','Barcode im Store scannen','Rückgabegrund auswerten','Lieferstatus synchronisieren','Dubletten erkennen','Mobile Ansicht testen','Barrierefreiheit prüfen','Erstattung bestätigen','Retourenquote im Dashboard zeigen']:
+   ['Pilotfilialen auswählen','Verkaufsflächen vermessen','Materialmuster prüfen','Ladenbau beauftragen','Lieferfenster abstimmen','Kassensystem testen','Team vor Ort schulen','Pressebilder abnehmen','Sortiment einpflegen','Schaufenster einrichten','Eröffnungsaktion planen','Kundenfeedback auswerten'];
+  const epic=p.items.find(i=>i.type==='epic'),sprint=p.items.find(i=>i.type==='sprint');
+  const docs=p.documents??=[];
+  docs.push({page:'notes',noteTitle:'Teamrunde',body:scrum?'<h2>Sprint-Planung</h2>Im nächsten Sprint testen wir die Rückgabe mit QR-Code in zwei Filialen.':'<h2>Start der Pilotphase</h2>Das Team prüft die Ladenflächen vor der Bestellung. Die Lieferung stimmen wir mit den Filialleitungen ab.'});
+  titles.forEach((title,j)=>{
+   const id='example-'+j,assigned=data.people[j%data.people.length].id;
+   const item={id,title,type:scrum?'user_story':'work_package',status:['done','in_progress','todo','todo','blocked','todo'][j%6],dueOn:'2027-04-'+String(5+j*2).padStart(2,'0')};
+   if(scrum){item.assignee=assigned;item.epicId=epic.id;if(j<5)item.sprintId=sprint.id}
+   else{
+    item.responsible=assigned;
+    item.canvasPositions={2:{x:52+(j%3)*390,y:1100+Math.floor(j/3)*220}};
+    if(j%3)p.links.push({source:'example-'+(j-1),target:id,type:'blocks'});
+   }
+   if(j===4)item.risks=[{id:'delivery',text:scrum?'Scanner-Testgerät fehlt noch.':'Die Spedition hat das Zeitfenster noch nicht bestätigt.',by:'lea',at:'2027-03-16T08:30:00Z',delay:3,resolved:false}];
+   p.items.push(item);
+  });
+ }
+ return data;
+}
+
+
+export function demoChoices(){
+ const paths=[
+  ['launch&view=Canvas','Classic','Circular Launch DACH','Plane den Filialstart vom Ladenbau bis zur Freigabe.','Grid öffnen'],
+  ['portal-scrum&view=Backlog','Scrum','Retourenportal','Priorisiere User Stories und plane den nächsten Sprint.','Backlog öffnen'],
+  ['','Eigenes Projekt','Mit einer Idee starten','Der Assistent begleitet dich. Du kannst jederzeit selbst übernehmen.','Projekt anlegen']
+ ];
+ return '<section class="jp-demo"><div class="jp-kicker">Interaktive Demo</div><h1>Wo möchtest du anfangen?</h1><div class="jp-options">'+paths.map(([url,label,name,copy,cta],j)=>
+ '<a href="/demo/spielen?'+(url?'project='+url:'setup=1')+'"><div aria-hidden="true" class="jp-art art-'+j+'"><i></i><i></i><i></i><i></i></div><div class="jp-kicker">'+label+'</div><h2>'+name+'</h2><p>'+copy+'</p><strong>'+cta+' →</strong></a>').join('')+
+ '</div><p>Die Demo verwendet Beispieldaten und verschickt keine E-Mails. Beim Schließen oder nach 30 Minuten Inaktivität endet die Sitzung.</p></section>';
+}

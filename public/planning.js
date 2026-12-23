@@ -233,7 +233,7 @@ export function organizationMarkup({data,e,b,personLink,editable,snapToGrid=true
   return '<section class="org-workspace">'+
     '<div class="org-board"><div class="org-viewport" data-chart="'+e(chart.id)+'" tabindex="0" role="region" aria-label="Organigramm"><div class="org-space"><div class="org-world">'+
     frames+'<svg class="org-links" width="1" height="1" aria-hidden="true">'+paths+'</svg>'+cards+
-    (cards?'':'<p class="org-empty">Füge über die Aktionsleiste eine erste Karte hinzu.</p>')+'</div></div></div>'+
+    (cards?'':editable?'<button type="button" class="org-empty jp-begin" data-begin-org>Erste Stelle anlegen</button>':'<p class="org-empty">Noch keine Stellen.</p>')+'</div></div></div>'+
     '<div class="org-actions"><div class="org-tools" aria-label="Organigramm-Werkzeuge">'+
     (editable?tool(snapToGrid?'magnet-fill':'magnet','Am Raster ausrichten','org-snap','aria-pressed="'+snapToGrid+'"'):'')+tool('hand','Organigramm verschieben','org-hand','aria-pressed="false"')+
     (editable?tools+tool('frame','Teamrahmen zeichnen','org-placement','data-id="frame" aria-pressed="false"')+

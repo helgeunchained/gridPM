@@ -312,6 +312,10 @@ function setupProject(data,command,actor) {
   }
   project.modules=[];
   data.projects.push(project);
+  if(command.modules!==undefined){
+    studioChange(data,project,{op:'layout',modules:command.modules},actor);
+    assert(!project.modules.some(m=>m.type==='Gantt'&&method==='agile'&&!project.scrumGantt),400,'Gantt ist hier nicht verfügbar.');
+  }
   numberProjects(data.projects);
   data.channels.push({id:randomUUID(),projectId:project.id,name:'allgemein'});
 
@@ -1314,7 +1318,7 @@ async function requestActor(req) {
 async function localAccessRequest(req,res,route) {
   assert(accountsMode&&req.method==='POST',404,'Diese Funktion ist hier nicht verfügbar.');
   assert(req.headers['content-type']?.startsWith('application/json'),415,'JSON erforderlich.');
-  const {code,projectId,personId}=await readJson(req);
+  const {code,projectId,personId,send}=await readJson(req);
   const workspaceId=seed.company.id;
   const cookie='; Path=/; HttpOnly; SameSite=Strict';
   if(route==='/api/local-logout'){
@@ -1330,6 +1334,23 @@ async function localAccessRequest(req,res,route) {
     assert(personId!=='lea'&&data.people.some(person=>person.id===personId)&&data.projects.some(project=>project.id===projectId),400,'Wähle ein Projekt und eine Projektperson.');
     const invite=newAccessToken();
     await pool.query("INSERT INTO local_access_grants VALUES ($1,$2,$3,$4,'invite',NOW()+interval '24 hours')",[workspaceId,hashAccess(invite),personId,projectId]);
+    if(send===true){
+      const person=data.people.find(p=>p.id===personId),project=data.projects.find(p=>p.id===projectId);
+      try{
+        assert(mailReady()&&project.memberIds?.includes(personId)&&/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(person.email||''),400,'Mailversand nicht verfügbar.');
+        const sent=await fetch('https://api.resend.com/emails',{
+          method:'POST',signal:AbortSignal.timeout(10000),
+          headers:{Authorization:'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},
+          body:JSON.stringify({from:process.env.GRIDPM_MAIL_FROM,to:[person.email],subject:'Einladung zu gridPM',
+            text:'Du wurdest ins Projekt „'+project.title+'“ eingeladen. Öffne '+process.env.GRIDPM_APP_URL+' und melde dich mit diesem einmaligen Code an. Er ist 24 Stunden gültig.\n\n'+invite})
+        });
+        if(!sent.ok)throw Error();
+      }catch{
+        await pool.query("DELETE FROM local_access_grants WHERE workspace_id=$1 AND token_hash=$2",[workspaceId,hashAccess(invite)]);
+        assert(false,502,'Einladung konnte nicht verschickt werden.');
+      }
+      return json(res,201,{sent:true});
+    }
     return json(res,201,{invite});
   }
   assert(typeof code==='string'&&code.length>=32&&code.length<=256,400,'Gib einen gültigen Einladungscode ein.');
@@ -1400,7 +1421,11 @@ async function canvasPresenceRequest(req,res) {
   }
   return json(res,200,{cursors:[...participants.values()].map(({actor,x,y})=>({actor,x,y}))});
 }
+function mailReady(){
+  return Boolean(accountsMode&&process.env.RESEND_API_KEY&&process.env.GRIDPM_MAIL_FROM&&/^https:\/\//.test(process.env.GRIDPM_APP_URL||''));
+}
 function publicWorkspace(workspace,actor) {
+  workspace.mailReady=actor==='lea'&&mailReady();
   const data=workspace.data;
   data.calendar=resolveCalendar(data);
   data.projects=data.projects.filter(project=>canReadProject(data,project,actor));
@@ -1447,8 +1472,10 @@ const demoActions = new Set(`studio create_project create_item edit edit_core mo
   work_package_approval_add done_template_save done_template_apply save_schedule_baseline project_broadcast
   project_broadcast_like project_broadcast_comment project_close project_reopen walk_start walk_navigate`.split(/\s+/));
 
-function demoData() {
+import {demoPlans} from './public/project-data.js';
+function demoData(preview=false) {
   const data = structuredClone(seed);
+  if(!preview)demoPlans(data);
   numberProjects(data.projects);
   data.platformTitle = 'gridPM';
   for (const person of data.people) person.weeklyHours ??= 40;
@@ -1533,7 +1560,7 @@ async function demoRequest(req, res, route) {
   expireDemoSessions();
   const token = req.headers['x-gridpm-demo'];
   const preview = token === 'preview';
-  const session = preview ? { data: demoData(), revision: 0 } : demoSessions.get(token);
+  const session = preview ? { data: demoData(true), revision: 0 } : demoSessions.get(token);
   if (route === '/api/demo/end' && req.method === 'POST') {
     demoSessions.delete(token);
     return json(res, 200, {});
