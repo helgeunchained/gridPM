@@ -6,6 +6,9 @@ services:
       - "127.0.0.1:${OFFSPAN_PORT:-3281}:8080"
     environment:
       DATABASE_URL: postgres://offspan:offspan-local@db:5432/offspan
+      RESEND_API_KEY: "${RESEND_API_KEY:-}"
+      GRIDPM_MAIL_FROM: "${GRIDPM_MAIL_FROM:-}"
+      GRIDPM_APP_URL: "${GRIDPM_APP_URL:-}"
       OFFSPAN_DEMO: "1"
       SUPRGRID_LOCAL_ACCOUNTS: "${SUPRGRID_LOCAL_ACCOUNTS:-0}"
       SUPRGRID_BOOTSTRAP_CODE: "${SUPRGRID_BOOTSTRAP_CODE:-}"

@@ -304,3 +304,23 @@ test('Text, Tabelle und Ansicht lassen sich unabhängig verschieben und entferne
  assert.equal(paperRuns(p.documents[0].body,['','progress']).get('progress'),'<table><tr><td>Ende</td></tr></table>');
 });
 
+
+test('Projektleitung kann Namen ändern, leere Namen und Fremdzugriff scheitern',()=>{
+ const {p,send}=setup();
+ send('renameProject',{title:'Hamburg'});
+ assert.throws(()=>send('renameProject',{title:'Andere'},'user'));
+ assert.throws(()=>send('renameProject',{title:'   '}));
+ assert.equal(p.title,'Hamburg');
+});
+
+test('Die beiden Demo-Einstiege enthalten direkt nutzbare Pläne',async()=>{
+ const {demoPlans,demoChoices}=await import('../public/project-data.js');
+ const {readFile}=await import('node:fs/promises');
+ const seed=JSON.parse(await readFile(new URL('../demo/nordwerk.json',import.meta.url)));
+ for(const p of demoPlans(seed).projects){
+  assert.ok(p.items.length>=20);
+  assert.equal(new Set(p.items.map(i=>i.id)).size,p.items.length);
+  assert.ok(demoChoices().includes('project='+p.id+'&view='+p.modules[0].type));
+  assert.ok(p.documents.some(d=>d.page==='notes'));
+ }
+});

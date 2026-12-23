@@ -125,7 +125,7 @@ const preferences = demoSession ? {
 let current, actor = (demoSession ? null : preferences.getItem('offspan-person')) || 'lea', projectId = null, page = 'overview';
 let layer = 2, view = 'Canvas', sideCollapsed = false;
 let companyWorkflowId=null, companyChatChannel=null;
-let activeOrgChart=null, orgPlacement=null, orgDrag=null, orgFrameSaving=false, orgSkipClick=false, orgHand=false;
+let orgCompany='',activeOrgChart=null, orgPlacement=null, orgDrag=null, orgFrameSaving=false, orgSkipClick=false, orgHand=false;
 const orgCameras=new Map();
 let modal = null, session = null, channel = null, bandDate, chatFocus = null;
 let positions = new Map(), drag = null, mode = 'select', skipClick = false, savingPosition = false, insertion = null;
@@ -270,10 +270,10 @@ function activeFlow(){
   return current.data.workflows.find(w=>w.id===(project()?selectedFlow:companyWorkflowId))||current.data.workflows[0];
 }
 function workspaceTabs(flows=false){
-  const entries=flows?current.data.workflows:current.data.organizationCharts;
+  const entries=flows?current.data.workflows:current.data.organizationCharts.filter(c=>project()||!orgCompany||companyOf(c)===orgCompany);
   if(!flows&&!entries.some(c=>c.id===activeOrgChart))activeOrgChart=entries[0]?.id;
   const active=flows?activeFlow()?.id:activeOrgChart;
-  const label=flows?'Workflow anlegen':'Organisation anlegen';
+  const label=flows?'Workflow anlegen':'Organigramm anlegen';
   const tabs=entries.map(c=>b(icon(flows?'workflow':'org')+e(c.title),flows?'flow-select':'org-select',
     'data-id="'+e(c.id)+'" aria-pressed="'+(c.id===active&&(!flows||flowMode==='view'))+'"','section-tab')).join('');
   const library=flows?b(icon('templates')+'Freigaben & Vorlagen','flow-library','aria-pressed="'+(flowMode==='library')+'"','section-tab'):'';
@@ -606,6 +606,7 @@ document.addEventListener('keydown',event=>{
 
 function sectionTabs(){
   if(agentPageOpen())return '';
+  if(!project()&&page==='organizations'&&!orgCompany)return '';
   if(project()?section==='org-builder':page==='organizations')return workspaceTabs();
   if(inWorkflows())return workspaceTabs(true);
   if(viewingAssets()&&studioPanel!=='files')return '<nav class="section-tabs" aria-label="Dateibereiche">'+assetLibraries(current.data,projectId).map(lib=>
@@ -633,7 +634,7 @@ function header() {
   const collapsed=activeProject?sideCollapsed:companyCollapsed();
   const mark=collapsed?'logo':'wordm';
   return '<header class="topbar"><a href="/" class="brand" data-st="home"><img class="on-light" src="/brand/gridpm_'+mark+'_dark.svg" alt="gridPM"><img class="on-dark" src="/brand/gridpm_'+mark+'_light.svg" alt="gridPM"></a>'+
-    b(icon(collapsed?'sidebarExpand':'sidebarCollapse'),'sidebar','aria-label="Seitenleiste umschalten"','icon-button st-collapse')+(activeProject?stHead():'<div class="st-crumb"><span>'+e(current.data.company.name)+'</span> / <strong>'+e(companyNav.find(n=>n[0]===page)?.[2]||({account:'Profil',notifications:'Posteingang',desk:'Mein Arbeitsplatz'})[page]||'Mein Arbeitsplatz')+'</strong></div>')+
+    b(icon(collapsed?'sidebarExpand':'sidebarCollapse'),'sidebar','aria-label="Seitenleiste umschalten"','icon-button st-collapse')+(activeProject?stHead():'<div class="st-crumb"><span>'+e(current.data.company.name)+'</span> / <strong>'+e(companyNav.find(n=>n[0]===page)?.[2]||({journey:'Neues Projekt',demoStart:'Demo',account:'Profil',notifications:'Posteingang',desk:'Mein Arbeitsplatz'})[page]||'Mein Arbeitsplatz')+'</strong></div>')+
     (activeProject&&paperTypes.has(stType())&&stActive()?'':sectionTabs())+'<div class="top-actions">'+
     (demoSession&&!demoPreview?'<a class="button exit-demo" title="Mailversand, Datei-Uploads und externe Integrationen sind deaktiviert" href="/">Demo beenden</a>':'')+
     productivityTools()+watchButton()+historyControl()+'<button type="button" class="icon-button theme-switch">'+
@@ -926,6 +927,8 @@ function companyOverviewHero(projects) {
     (tiles?'<div class="nb-columns"><span>Projekt</span><span>Nummer</span><span>Status</span><span>Fortschritt</span><span>Deadline</span><span>Projektleitung</span></div>'+tiles:'<p>Keine laufenden Projekte.</p>')+'</section>';
 }
 function companyPage() {
+  if(page==='journey')return journeyMarkup();
+  if(page==='demoStart')return '<main class="company-content">'+demoChoices()+'</main>';
   if(page==='desk')return '<main class="company-content">'+stDesktop()+'</main>';
   if(page==='templates'||page==='catalog')return stCompany();
   if(page==='manageAgents'&&companyCan(current.data,actor,'gridbot')){
@@ -944,6 +947,7 @@ function companyPage() {
   if(page==='account')return accountPage();
   if(page==='notifications')return notificationInbox();
   if(page==='settings')return companySettingsPage();
+  if(page==='organizations'&&!orgCompany)return companyTiles();
   if(page==='organizations')return '<main class="company-content company-org org-full" aria-label="Organisationen">'+orgMarkup()+'</main>';
   if(page==='chat')return '<main class="company-content company-chat chat-panel" aria-label="Projektchat">'+chatContent(true)+'</main>';
   const title = companyNav.find(entry=>entry[0]===page)?.[2] || 'Übersicht';
@@ -4172,7 +4176,7 @@ function stDock(){
 }
 function stHead(){
  const m=stActive(),parent=stModules().find(x=>x.id===m?.folder);
- return '<div class="st-crumb"><span>'+e(project().title)+'</span> / '+(parent?e(parent.title)+' / ':'')+'<strong>'+icon(({notifications:'mail',bot:'spark'})[section]||studioTypes[stType()]?.[1]||'document')+e(section==='notifications'?'Posteingang':section==='bot'?'Agenten':section==='desk'?'Mein Arbeitsplatz':m?.title||studioTypes[stType()]?.[0]||projectNav.find(r=>r[0]===section)?.[2]||'Projekt')+'</strong></div>'+
+ return '<div class="st-crumb">'+(mayRename()?'<button type="button" class="jp-name" data-rename title="Projekt umbenennen">'+e(project().title)+icon('pencil')+'</button>':'<span>'+e(project().title)+'</span>')+' / '+(parent?e(parent.title)+' / ':'')+'<strong>'+icon(({notifications:'mail',bot:'spark'})[section]||studioTypes[stType()]?.[1]||'document')+e(section==='notifications'?'Posteingang':section==='bot'?'Agenten':section==='desk'?'Mein Arbeitsplatz':m?.title||studioTypes[stType()]?.[0]||projectNav.find(r=>r[0]===section)?.[2]||'Projekt')+'</strong></div>'+
  (!m&&stEdit()&&studioTypes[stType()]&&stAllowed(stType())?stBtn('installModule',icon('plus-lg')+' Ins Menü',stType(),'nb-add-current','Als Modul hinzufügen'):'')+
  (studioViews.includes(stType())?stFilterMenu():stUnscope&&stUnscope===m?.id?stBtn('restore','Teilprojekt wiederherstellen'):stScope()?stBtn('unscope',icon('directory')+e(stPartName(stScope()))+icon('closeX'),'','st-scope','Gesamtprojekt anzeigen'):'')+
  (m&&companyCan(current.data,actor,'gridbot')?stBtn('contextAgent',icon('spark'),'','context-agent'+(studioPanel==='agents'?' active':''),'Agenten für '+m.title):'')+
@@ -5890,7 +5894,7 @@ function render() {
   if(['agents','jobs','control'].includes(studioPanel)&&agentPageOpen())studioPanel='';
   app.classList.toggle('st-compact',project()?sideCollapsed:companyCollapsed());
   app.innerHTML = header()+(project()?projectPage():'<div class="company-layout">'+sidebar(false)+companyPage()+'</div>')+stDrawer()+watchMarkup();
-  initBrief();
+  initBrief();journeyFocus();
   if(project()){
     for(const node of app.querySelectorAll('#canvas [data-node]')){
       const i=items().find(i=>i.id===node.dataset.node);
@@ -5942,6 +5946,8 @@ function render() {
   }
   if(companyChat){restoreChatScroll(app,previousChat);refreshDirect();}
   if(!project()&&page==='organizations')paintOrgCamera(app.querySelector('.org-viewport'));
+  const emptyOrg=app.querySelector('.jp-begin');
+  if(emptyOrg)typeOrg(emptyOrg.closest('.org-viewport'));
   paintCamera();
   if(!project()&&page==='workflows'&&!dialog.open)paintWorkflowPreview();
   positionMenu();
@@ -6650,7 +6656,8 @@ function calendarEditor(id) {
     '</fieldset><button class="button primary">Termin speichern</button></form>');
 }
 function orgMarkup() {
-  return organizationMarkup({...planningContext(),snapToGrid:snapToOrgGrid,editable:companyCan(current.data,actor,'organizations')},activeOrgChart,symbol=>symbol==='hand'?bootstrapIcon('hand-index'):symbol==='frame'?bootstrapIcon('bounding-box'):symbol==='sort-down'?bootstrapIcon(symbol):icon(symbol));
+  const back=project()?'':'<button type="button" class="jp-company-back" data-companies>'+icon('left')+e(orgCompany)+'</button>';
+  return back+organizationMarkup({...planningContext(),snapToGrid:snapToOrgGrid,editable:companyCan(current.data,actor,'organizations')},activeOrgChart,symbol=>symbol==='hand'?bootstrapIcon('hand-index'):symbol==='frame'?bootstrapIcon('bounding-box'):symbol==='sort-down'?bootstrapIcon(symbol):icon(symbol));
 }
 function showOrgCanvas() {
   orgPlacement=null;
@@ -6666,7 +6673,7 @@ function orgEditor(chartId,teamId,kind,position) {
   const parent=team?orgParent(chart,team):null;
   const members=team?orgMembers(current.data,chart,team):[];
   const leader=chart.leaders?.[teamId];
-  const leaderField=orgKind==='lead'?'<label>Führungskraft<select name="leaderId" required><option value="">Auswählen</option>'+
+  const leaderField=orgKind==='lead'?'<label>Führungskraft<select name="leaderId"><option value="">Noch offen</option>'+
     current.data.people.map(person=>'<option value="'+e(person.id)+'" '+(leader===person.id?'selected':'')+'>'+e(person.name)+'</option>').join('')+
     '</select></label>':'';
   modal={kind:'org-editor',id:teamId,chartId,position,orgKind};
@@ -6792,7 +6799,7 @@ function orgCardPoint(card,viewport,x,y){
 document.addEventListener('pointerdown',event=>{
   const viewport=event.target.closest('.org-viewport');
   const card=event.target.closest('.org-card');
-  if(event.target.closest('.org-card-edit,.entity-link'))return;
+  if(event.target.closest('.org-card-edit,.entity-link,.jp-begin'))return;
   if(!viewport||orgDrag||orgFrameSaving||![0,1].includes(event.button))return;
   const frameHandle=event.target.closest('[data-action="org-frame-grip"],[data-action="org-frame-resize"]');
   const resizing=frameHandle?.dataset.action==='org-frame-resize';
@@ -8114,7 +8121,7 @@ function sectionContent(id){
     calendarMonth??=calendarDay.slice(0,7);
     body=calendarMarkup({...planningContext(),month:calendarMonth,day:calendarDay,suggestions:calendarSuggestions(calendarDay)});
   }
-  if (id==='settings') body='<div class="nb-settings"><h3>Projektdaten</h3><dl><div><dt>Projektmethode</dt><dd>'+(project().method==='classic'?'Classic':'Agile')+'</dd></div><div><dt>Projekt-Deadline</dt><dd>'+formatDate(project().deadline)+'</dd></div><div><dt>Projektleitung</dt><dd>'+personLink(items().find(i=>i.type==='charter')?.projectLead)+'</dd></div></dl>';
+  if (id==='settings') body='<div class="nb-settings"><h3>Projektdaten</h3><dl><div><dt>Projektname</dt><dd>'+(mayRename()?'<button type="button" class="jp-name" data-rename>'+e(project().title)+icon('pencil')+'</button>':e(project().title))+'</dd></div><div><dt>Projektmethode</dt><dd>'+(project().method==='classic'?'Classic':'Agile')+'</dd></div><div><dt>Projekt-Deadline</dt><dd>'+formatDate(project().deadline)+'</dd></div><div><dt>Projektleitung</dt><dd>'+personLink(items().find(i=>i.type==='charter')?.projectLead)+'</dd></div></dl>';
   if(id==='settings'&&project().method==='agile'){
     const allowed=actor==='lea'||charterItem()?.projectLead===actor;
     body+='<label class="check"><input id="scrum-gantt-enabled" type="checkbox" '+(project().scrumGantt?'checked ':'')+
@@ -8595,7 +8602,7 @@ document.addEventListener('click', event=>{
     const position={x:orgGridCoordinate((event.clientX-bounds.left-c.x)/c.zoom),y:orgGridCoordinate((event.clientY-bounds.top-c.y)/c.zoom)};
     const kind=orgPlacement;
     setOrgPlacement(null);
-    orgEditor(org.dataset.chart,null,kind,position);
+    typeOrg(org,kind,position);
     return;
   }
   const el=!ref&&event.target.closest('#canvas');
@@ -8798,7 +8805,7 @@ document.addEventListener('click', event=>{
     render();
     app.querySelector('[data-action="company-setting-tab"][aria-pressed="true"]')?.focus();
   }
-  if (action==='page') { closeMobileNav();directPeer='';if(id==='files')resetAssets('global');else clearFilePreview(); hideChatMatches();chatFocus=null;page=id;render(); }
+  if (action==='page') { if(id==='organizations')orgCompany='';closeMobileNav();directPeer='';if(id==='files')resetAssets('global');else clearFilePreview(); hideChatMatches();chatFocus=null;page=id;render(); }
   if(action==='dashboard-calendar-day'){
     calendarDay=id;
     calendarMonth=id.slice(0,7);
@@ -9049,13 +9056,14 @@ document.addEventListener('click', event=>{
     openSection('calendar');
   }
   if(action==='org-select'){
+    if(!project())orgCompany=companyOf(current.data.organizationCharts.find(c=>c.id===id));
     activeOrgChart=id;
     showOrgCanvas();
     app.querySelector('.chart-navigation [aria-pressed=true]')?.focus({preventScroll:true});
     return;
   }
   if (action==='org-new') {
-    newOrgDialog();
+    inlineChart(orgCompany||current.data.company.name);
   }
   if (action==='org-team'&&!orgSkipClick&&!orgHand) orgEditor(button.dataset.chart,id);
   if(action==='org-frame-edit'&&!orgSkipClick){
@@ -9097,22 +9105,7 @@ document.addEventListener('click', event=>{
   if (action==='approval-step-add') document.querySelector('#approval-step-list')?.insertAdjacentHTML('beforeend',stepMarkup());
   if (action==='approval-step-remove') button.closest('.approval-step-row')?.remove();
 
-  if(action==='new-project'){
-    const today=berlinDateTime(new Date().toISOString()).slice(0,10);
-    stPop('Neues Projekt',stForm('quick',stText('Projektname','title','','required autofocus placeholder="z. B. Filiale Hamburg"')+
-      stSelect('Projektmethode','method',[['classic','Klassisch'],['agile','Agil']],'classic')+
-      '<details class="ux-dates"><summary>Start heute, Zieldatum offen</summary><div class="two-fields">'+stText('Beginn','startsOn',today,'type="date" required')+stText('Zieldatum (optional)','deadline','','type="date"')+'</div></details>','Projekt anlegen')+
-      stBtn('advanced','Team, Vorlagen und Freigaben einrichten'));
-    const form=document.querySelector('[data-stform=quick]');
-    const {startsOn,deadline}=form.elements;
-    const dates=form.querySelector('details');
-    form.addEventListener('invalid',ev=>{if(dates.contains(ev.target))dates.open=true},true);
-    form.oninput=()=>{
-     deadline.min=startsOn.value;
-     dates.querySelector('summary').textContent='Start '+(startsOn.value===today?'heute':formatDate(startsOn.value)) + ', Ziel'+(deadline.value?' '+formatDate(deadline.value):'datum offen');
-    };
-    form.oninput();form.elements.title.focus();
-  }
+  if(action==='new-project')return startJourney();
   if(action==='resource-new'){
     newResourceDialog();
   }
@@ -10017,7 +10010,7 @@ async function pull(force=false) {
   if(current&&(next.inboxRevision||0)<(current.inboxRevision||0))return;
   const search=app.querySelector('.inbox-search input:focus');
   const caret=search&&[search.selectionStart,search.selectionEnd];
-  const editing=!!app.querySelector('.ux-note-form')||watchBusy||paperChanging||!!paperDrag||!!document.querySelector('#paper-actions,#nb-menu,#company-details[data-dirty],form[data-saving-record],#st-popup[open],.paper-text:focus,[data-brief]:focus,.st-filter[open],#stakeholder-form:focus-within,#time-clock:focus-within')||assetDrag||app.querySelector('.asset-menu:popover-open')||app.querySelector('.flow-host .workflow-builder')?.hasChanges?.()||dialog.querySelector('input:focus,textarea:focus,select:focus') || (dialog.open&&dialog.querySelector('form[data-dirty]')) || (!force&&app.querySelector('#calc-editor[data-dirty], .ledger-form[data-dirty], .ledger input:focus, #asset-search:focus, #chat-form[data-dirty], #direct-form[data-dirty], .dashboard-broadcast-comment textarea:focus, #canvas-backlog-quick input:focus'));
+  const editing=!!app.querySelector('.ux-note-form,#jp-form,.jp-org-form,.jp-rename')||watchBusy||paperChanging||!!paperDrag||!!document.querySelector('#paper-actions,#nb-menu,#company-details[data-dirty],form[data-saving-record],#st-popup[open],.paper-text:focus,[data-brief]:focus,.st-filter[open],#stakeholder-form:focus-within,#time-clock:focus-within')||assetDrag||app.querySelector('.asset-menu:popover-open')||app.querySelector('.flow-host .workflow-builder')?.hasChanges?.()||dialog.querySelector('input:focus,textarea:focus,select:focus') || (dialog.open&&dialog.querySelector('form[data-dirty]')) || (!force&&app.querySelector('#calc-editor[data-dirty], .ledger-form[data-dirty], .ledger input:focus, #asset-search:focus, #chat-form[data-dirty], #direct-form[data-dirty], .dashboard-broadcast-comment textarea:focus, #canvas-backlog-quick input:focus'));
   const previousClock=JSON.stringify(myTimer());
   receiveSideNotices(current,next);
   current=next;
@@ -10037,6 +10030,11 @@ async function pull(force=false) {
     }
   }
   const query = new URLSearchParams(location.search);
+  if(initial&&demoSession&&!demoPreview&&!query.has('project')&&!query.has('peer')){
+    if(query.get('setup')==='1')startJourney();
+    else{page='demoStart';render()}
+    return;
+  }
   if(initial&&query.has('peer')){
     const target=current.data.projects.find(p=>p.id===query.get('project'));
     if(target&&canSeeProject(target)){projectId=target.id;sideCollapsed=true;}
@@ -10835,6 +10833,143 @@ window.addEventListener('popstate',event=>{
   try{restoreVisit(saved);}finally{restoringVisit=false;}
 });
 
+import {demoChoices} from './project-data.js';
+
+const steps=['Projektname','Projekttyp','Beschreibung','Module','Projektdaten','Team'];
+let journey=null;
+function startJourney(){
+ if(actor!=='lea'||demoPreview)return;
+ journey={step:0,done:[],title:'',method:'classic',description:'',modules:[],team:false,members:[],emails:'',startsOn:dashboardDayFormat.format(new Date()),deadline:'',manual:false,busy:false};
+ projectId=null;page='journey';studioPanel='';render();
+}
+function journeyTypes(d){
+ return stSections.flatMap(([,keys])=>keys).filter(k=>k!=='chat'&&k!=='finances'&&k!=='time'&&k!=='resources'&&(d.method==='classic'||k!=='Gantt'));
+}
+function journeyQuestions(d){
+ return ['Wie heißt dein Projekt?','Wie möchtet ihr planen?','Was soll am Ende erreicht sein?','Welche Arbeitsbereiche brauchst du?','Welche Daten möchtest du mitführen?',d.team?'Wer soll mitarbeiten?':'Möchtest du erst einmal allein starten?'];
+}
+function journeyAnswers(d){
+ return [d.title,d.method==='classic'?'Classic':'Scrum',d.description||'Später ergänzen',d.modules.filter(k=>journeyTypes(d).includes(k)).map(k=>studioTypes[k][0]).join(', ')||'Nur Projektauftrag',
+ [...d.modules.filter(k=>['time','finances','resources'].includes(k)).map(k=>studioTypes[k][0]),d.team?'Im Team':'Allein'].join(', '),
+ [...d.members.map(name),d.emails].filter(Boolean).join(', ')||'Nur ich'];
+}
+function journeyFields(i,d){
+ const field=(k,title,html)=>'<label class="jp-field"><span>'+title+'</span>'+html+'</label>';
+ const chip=(key,title,checked,group='module',symbol='check')=>'<label class="jp-chip"><input type="checkbox" name="'+group+'" value="'+e(key)+'" '+(checked?'checked':'')+'>'+icon(symbol)+'<span>'+e(title)+'</span>'+icon('check')+'</label>';
+ const module=k=>chip(k,studioTypes[k][0],d.modules.includes(k),'module',studioTypes[k][1]);
+ switch(i){
+ case 0:return field('',steps[i],'<input name="title" maxlength="180" required placeholder="z. B. Eröffnung Hamburg" value="'+e(d.title)+'">');
+ case 1:return '<div class="jp-method">'+[['classic','Classic','Arbeitspakete und Meilensteine'],['agile','Scrum','Backlog, Sprints und User Stories']].map(([key,title,copy])=>'<label><input type="radio" name="method" value="'+key+'" '+(d.method===key?'checked':'')+'><span><b>'+title+'</b><small>'+copy+'</small></span></label>').join('')+'</div>';
+ case 2:return field('',steps[i],'<textarea rows="3" maxlength="4000" name="description" placeholder="Ziel, Anlass und Umfang …">'+e(d.description)+'</textarea>');
+ case 3:return '<div class="jp-chips">'+journeyTypes(d).map(module).join('')+'</div><small>Der Projektauftrag ist immer dabei. Du kannst Module später ergänzen.</small>';
+ case 4:return '<div class="jp-chips">'+module('finances')+module('time')+module('resources')+(d.manual?'':chip('team','Kollegen einladen',d.team,'team','people'))+'</div><small>Budget und Zeiten kannst du später über „+ Modul“ ergänzen. Einladungen aktivieren keinen Chat.</small>';
+ case 5:return '<label class="jp-team"><input type="checkbox" name="team" '+(d.team?'checked':'')+'> Gemeinsam arbeiten</label><div class="jp-invites" '+(!d.team?'hidden':'')+'><div class="jp-chips">'+current.data.people.filter(p=>p.id!==actor).map(p=>chip(p.id,p.name,d.members.includes(p.id),'member','people')).join('')+'</div>'+
+ field('','Neue Kollegen','<textarea rows="2" name="emails" placeholder="E-Mail-Adressen mit Komma trennen">'+e(d.emails)+'</textarea>')+
+ '<small>'+(demoSession?'Nur Beispieldaten verwenden. Die Demo verschickt keine Nachrichten.':current.mailReady?'Neue Adressen werden vorgemerkt. Den Versand bestätigst du nach der Anlage.':'Neue Adressen werden vorgemerkt. Der Mailversand ist nicht eingerichtet.')+'</small></div>';
+ }
+}
+function journeyMarkup(){
+ const d=journey;
+ if(!d)return '<main class="company-content">'+b('Projekt anlegen','new-project','','button primary')+'</main>';
+ const q=journeyQuestions(d),answers=journeyAnswers(d);
+ const count=d.done.length;
+ const control=(op,text,cls='')=>'<button type="button" class="'+cls+'" data-jp="'+op+'">'+text+'</button>';
+ const head='<header><div>'+icon('project')+'<strong>'+e(d.title||'Neues Projekt')+'</strong></div><div>'+control('manual',d.manual?'Zum Assistenten':'Manuell weiter')+control('cancel','Abbrechen')+'</div></header>';
+ const checklist='<section class="jp-overview"><div class="jp-line"><b>Dein Projekt</b><small>'+count+' von 6</small></div><progress max="6" value="'+count+'"></progress><div class="jp-checks">'+steps.map((title,i)=>{
+ const done=d.done.includes(i);
+ return control(i,'<span>'+(done?icon('check'):i+1)+'</span><div><b>'+title+'</b><small>'+e(done?answers[i]:i===d.step?'Jetzt bearbeiten':'Offen')+'</small></div>',(i===d.step?'current ':'')+(done?'done':''));
+ }).join('')+'</div></section>';
+ const thread='<div class="jp-thread">'+d.done.filter(i=>i!==d.step).map(i=>'<div class="jp-exchange"><span>'+q[i]+'</span>'+control(i,e(answers[i]))+'</div>').join('')+
+ '<div class="jp-ask">'+icon('spark')+'<b>'+q[d.step]+'</b></div></div>';
+ const fields=d.manual?steps.map((s,i)=>'<fieldset><legend>'+s+'</legend>'+journeyFields(i,d)+'</fieldset>').join('')+
+ '<details><summary>Termine</summary><div class="jp-method"><label>Projektstart<input type="date" name="startsOn" value="'+e(d.startsOn)+'"></label><label>Zieldatum<input type="date" name="deadline" value="'+e(d.deadline)+'"></label></div></details>':journeyFields(d.step,d);
+ return '<main class="company-content jp-main"><div class="jp-shell '+(d.manual?'manual':'')+'">'+head+(d.manual?'':checklist)+'<section class="jp-chat">'+(d.manual?'':thread)+
+ '<form id="jp-form">'+fields+'<div role="alert"></div><footer>'+(!d.manual&&d.step?control('back','Zurück'):'')+
+ '<span></span>'+(!d.manual&&[2,3,4].includes(d.step)?control('skip','Später'):'')+'<button class="jp-primary" '+(d.busy?'disabled':'')+'>'+(d.manual||d.step===5?'Projekt anlegen':'Weiter')+' '+icon('right')+'</button></footer></form></section></div></main>';
+}
+function readJourney(form){
+ const d=journey,v=new FormData(form);
+ for(const key of ['title','method','description','emails','startsOn','deadline'])if(v.has(key))d[key]=v.get(key);
+ for(const box of form.querySelectorAll('[name=module]')){
+  d.modules=d.modules.filter(k=>k!==box.value);
+  if(box.checked)d.modules.push(box.value);
+ }
+ if(d.method==='agile')d.modules=d.modules.filter(k=>k!=='Gantt');
+ if(form.querySelector('[name=team]'))d.team=v.has('team');
+ if(form.querySelector('[name=member]'))d.members=v.getAll('member');
+ if(!d.title.trim())d.done=d.done.filter(i=>i!==0);
+}
+function journeyFocus(){
+ const form=app.querySelector('#jp-form');if(!form)return;
+ const thread=app.querySelector('.jp-thread');
+ if(thread)thread.scrollTop=thread.scrollHeight;
+ if(!journey.manual)form.querySelector('input:not([type=checkbox],[type=radio]),textarea:not(.jp-invites textarea)')?.focus({preventScroll:true});
+}
+app.addEventListener('input',ev=>{
+ const f=ev.target.closest('#jp-form');if(!f)return;
+ const el=ev.target;
+ if(el.name==='team')for(const box of f.querySelectorAll('[name=team]'))box.checked=el.checked;
+ readJourney(f);
+ if(el.name==='method'&&journey.manual){
+  const area=f.querySelectorAll('fieldset')[3];
+  area.innerHTML='<legend>Module</legend>'+journeyFields(3,journey);
+ }
+ const inv=f.querySelector('.jp-invites');if(inv)inv.hidden=!journey.team;
+ f.querySelector('[role=alert]').textContent='';
+});
+app.addEventListener('click',ev=>{
+ const btn=ev.target.closest('[data-jp]');if(!btn||journey?.busy)return;
+ const op=btn.dataset.jp,d=journey;
+ if(op==='cancel'){journey=null;page=demoSession?'demoStart':'projects';render();return}
+ if(op==='manual')d.manual=!d.manual;
+ else if(op==='back')d.step--;
+ else if(op==='skip'){
+  if(d.step===2)d.description='';
+  if(d.step===3)d.modules=d.modules.filter(k=>!journeyTypes(d).includes(k));
+  if(d.step===4){d.modules=d.modules.filter(k=>journeyTypes(d).includes(k));d.team=false}
+  if(!d.done.includes(d.step))d.done.push(d.step);
+  d.step++;
+ }else d.step=Number(op);
+ render();
+});
+app.addEventListener('submit',async ev=>{
+ const form=ev.target;if(form.id!=='jp-form')return;
+ ev.preventDefault();ev.stopPropagation();
+ const d=journey;
+ if(d.busy)return;
+ readJourney(form);
+ const error=message=>form.querySelector('[role=alert]').textContent=message;
+ if(!d.title.trim()){if(!form.elements.title){d.step=0;render()}else error('Gib deinem Projekt einen Namen.');return}
+ if(!d.manual&&d.step<5){
+  if(!d.done.includes(d.step))d.done.push(d.step);
+  d.step=[0,1,2,3,4].find(i=>!d.done.includes(i))??5;
+  render();return;
+ }
+ if(!d.startsOn||(d.deadline&&d.deadline<d.startsOn)){
+  if(!d.manual){d.manual=true;render()}
+  const f=app.querySelector('#jp-form');
+  f.querySelector('details').open=true;
+  f.querySelector('[role=alert]').textContent='Prüfe Projektstart und Zieldatum.';
+  f.elements.startsOn.focus();return;
+ }
+ const addresses=d.team?[...new Set(d.emails.toLowerCase().split(/[,;\s]+/).filter(Boolean))]:[];
+ if(addresses.some(a=>!/^\S+@[^@\s]+\.\S+$/.test(a)))return error('Prüfe die E-Mail-Adressen.');
+ const memberIds=new Set(d.team?d.members:[]),newPeople=[];
+ for(const email of addresses){
+  const person=current.data.people.find(p=>p.email?.toLowerCase()===email);
+  if(person)memberIds.add(person.id);else newPeople.push({name:email.split('@')[0],email,invite:true});
+ }
+ const modules=d.modules.map(type=>({...stBuild(type),...(paperTypes.has(type)?{views:type==='notes'?[]:['native']}:{} )}));
+ d.busy=true;form.inert=true;
+ const ok=await update({action:'create_project',title:d.title,method:d.method,startsOn:d.startsOn,deadline:d.deadline||undefined,charter:{description:d.description},modules,memberIds:[...memberIds],newPeople},current.revision,false);
+ d.busy=false;form.inert=false;
+ if(!ok)return error(toast.textContent);
+ const p=current.data.projects.at(-1);
+ journey=null;selectProject(p.id);app.querySelector('#st-doc')?.focus();
+ if(!demoSession&&current.mailReady&&newPeople.length)offerMail(p,newPeople);
+});
+
+
 try { await pull(); if(!demoSession)setInterval(()=>pull().catch(()=>{}),1500); }
 catch(error) { app.innerHTML='<p class="loading">'+e(error.message)+'</p>'; }
 
@@ -11188,4 +11323,136 @@ function projectSignals(projects,personal=false){
  return '<details class="quick-signals"><summary>'+icon('spark')+' Projektcheck ('+rows.length+')</summary>'+
  rows.join('')+(project()&&!personal?'<button class="text-button" type="button" data-quick="check">Täglichen Bericht einrichten</button>':'')+'</details>';
 }
+
+
+function mayRename(){
+ return !demoPreview&&!project().closedAt&&(actor==='lea'||charterItem()?.projectLead===actor);
+}
+app.addEventListener('click',ev=>{
+ const btn=ev.target.closest('[data-rename]');if(!btn||!mayRename())return;
+ const form=document.createElement('form'),pid=projectId;
+ form.className='jp-rename';
+ form.innerHTML='<input required aria-label="Projektname" name="title" maxlength="180" value="'+e(project().title)+'"><button aria-label="Speichern">'+icon('check')+'</button><button type="button" aria-label="Abbrechen">'+icon('closeX')+'</button>';
+ btn.replaceWith(form);
+ const cancel=()=>{form.replaceWith(btn);btn.focus()};
+ form.lastElementChild.onclick=cancel;form.onkeydown=ev=>{if(ev.key==='Escape')cancel()};
+ form.onsubmit=async ev=>{
+  ev.preventDefault();ev.stopPropagation();
+  const title=form.elements.title.value.trim();if(!title)return;
+  if(title===project().title)return cancel();
+  form.inert=true;await stFlush();
+  if(pid===projectId&&await stSend('renameProject',{title})&&pid===projectId)render();
+  form.inert=false;
+ };
+ form.elements.title.select();
+});
+function offerMail(p,people){
+ const recipients=current.data.people.filter(person=>people.some(n=>n.email===person.email));
+ stPop('Zugang senden','<p>Einladungscode für '+e(p.title)+' per E-Mail verschicken?</p><div class="jp-recipients">'+recipients.map(person=>'<button type="button" data-send-invite="'+e(person.id)+'">'+e(person.email)+' senden</button>').join('')+'</div>');
+ document.querySelectorAll('[data-send-invite]').forEach(btn=>btn.onclick=async()=>{
+  btn.disabled=true;
+  try{
+   const res=await workspaceFetch('/api/local-invite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({personId:btn.dataset.sendInvite,projectId:p.id,send:true})});
+   if(!res.ok)throw Error();
+   btn.textContent='Einladung verschickt';
+  }catch{btn.disabled=false;notify('Versand fehlgeschlagen. Prüfe die Mailkonfiguration.')}
+ });
+}
+
+
+function companyOf(chart){return chart?.company||current.data.company.name}
+function companyTiles(){
+ const data=current.data,charts=data.organizationCharts;
+ const names=[...new Set([data.company.name,...data.people.map(p=>p.company),...charts.map(companyOf)].filter(Boolean))];
+ const edit=companyCan(data,actor,'organizations');
+ return '<main class="company-content jp-companies"><div class="jp-company-grid">'+names.map(company=>{
+  const rows=charts.filter(c=>companyOf(c)===company);
+  const n=data.people.filter(person=>(person.company||data.company.name)===company).length;
+  return '<section><header>'+icon('org')+'<b>'+e(company)+'</b></header><small>'+n+' Personen / '+rows.length+' '+(rows.length===1?'Organigramm':'Organigramme')+'</small>'+
+   rows.map(c=>b(e(c.title)+icon('right'),'org-select','data-id="'+e(c.id)+'"','jp-chart-link')).join('')+
+   (edit?'<button data-chart-add="'+e(company)+'">'+icon('plus-lg')+' Organigramm</button>':'')+'</section>';
+ }).join('')+(edit?'<button data-chart-add="">'+icon('plus-lg')+' Unternehmen mit Organigramm anlegen</button>':'')+'</div></main>';
+}
+function inlineChart(company){
+ const root=app.querySelector('.jp-companies,.org-workspace');if(!root)return;
+ const existing=root.querySelector('.jp-org-form');
+ if(existing&&existing.elements.title.value.trim())return existing.elements.title.focus();
+ existing?.remove();
+ const f=document.createElement('form');f.className='jp-org-form jp-chart-form';
+ f.innerHTML=(company?'<small>'+e(company)+'</small>':'<input name="company" required maxlength="160" placeholder="Unternehmen" aria-label="Unternehmen">')+
+ '<input name="title" required maxlength="100" placeholder="Name des Organigramms" aria-label="Name des Organigramms"><button class="jp-primary">Anlegen</button><button type="button" aria-label="Abbrechen">'+icon('closeX')+'</button>';
+ root.prepend(f);f.querySelector('input').focus();
+ f.lastElementChild.onclick=()=>f.remove();
+ f.onkeydown=ev=>{if(ev.key==='Escape')f.remove()};
+ f.onsubmit=async ev=>{
+  ev.preventDefault();ev.stopPropagation();if(f.inert)return;
+  const old=new Set(current.data.organizationCharts.map(c=>c.id));
+  const owner=company||f.elements.company.value.trim();
+  if(!owner||!f.elements.title.value.trim())return;
+  f.inert=true;
+  const ok=await update({action:'org_chart',title:f.elements.title.value,company:owner},current.revision,false);
+  f.inert=false;if(!ok||!f.isConnected)return;
+  const c=current.data.organizationCharts.find(c=>!old.has(c.id));
+  activeOrgChart=c.id;if(!project())orgCompany=companyOf(c);
+  showOrgCanvas();
+ };
+}
+function typeOrg(viewport,kind='lead',position=null,initial=''){
+ if(!viewport||demoPreview||!companyCan(current.data,actor,'organizations'))return;
+ if(position)position={x:orgGridCoordinate(position.x),y:orgGridCoordinate(position.y)};
+ const chart=current.data.organizationCharts.find(c=>c.id===viewport.dataset.chart);
+ if(!chart)return;
+ const root=viewport.closest('.org-board'),existing=root.querySelector('.jp-org-form');
+ if(existing&&existing.elements.title.value.trim())return existing.elements.title.focus();
+ existing?.remove();
+ const cam=orgCamera(viewport),f=document.createElement('form');
+ f.className='jp-org-form jp-org-entry';
+ const parentRows=current.data.teams.filter(t=>chart.teamIds.includes(t.id)).map(t=>[t.id,t.name]);
+ f.innerHTML='<div><input name="title" maxlength="100" required placeholder="Stelle oder Team eingeben" aria-label="Stelle oder Team" value="'+e(initial)+'"><button type="button" aria-label="Schließen">'+icon('closeX')+'</button></div>'+
+ '<div><select aria-label="Kartentyp" name="kind">'+stOptions(Object.entries(orgTypes).map(([id,[label]])=>[id,label]),kind)+'</select>'+
+ '<select aria-label="Person" name="person">'+stOptions([['','Person optional'],...current.data.people.map(p=>[p.id,p.name])],'')+'</select></div>'+
+ (parentRows.length?'<select aria-label="Übergeordnete Stelle" name="parent">'+stOptions([['','Oberste Ebene'],...parentRows],'')+'</select>':'')+
+ '<div><small>Enter für weitere Karte</small><button class="jp-primary">Anlegen</button></div>';
+ root.append(f);
+ const x=position?position.x*cam.zoom+cam.x:viewport.clientWidth/2-f.offsetWidth/2;
+ const y=position?position.y*cam.zoom+cam.y:viewport.clientHeight/3-f.offsetHeight/2;
+ f.style.left=Math.max(6,Math.min(x,viewport.clientWidth-f.offsetWidth-6))+'px';
+ f.style.top=Math.max(6,Math.min(y,viewport.clientHeight-f.offsetHeight-8))+'px';
+ const empty=viewport.querySelector('.jp-begin');if(empty)empty.hidden=true;
+ const close=()=>{f.remove();if(empty)empty.hidden=false;viewport.focus()};
+ f.querySelector('button').onclick=close;
+ f.onkeydown=ev=>{if(ev.key==='Escape'){ev.stopPropagation();close()}};
+ f.elements.title.focus();
+ f.onsubmit=async ev=>{
+  ev.preventDefault();ev.stopPropagation();
+  const {title,kind,person,parent}=Object.fromEntries(new FormData(f));
+  if(f.inert||!title.trim())return;
+  const next=!!f.nextCard;f.inert=true;
+  const ok=await update({action:'org_team',chartId:chart.id,title,orgKind:kind,parentId:parent||null,
+   leaderId:kind==='lead'?person:null,memberIds:kind!=='lead'&&person?[person]:[],position},current.revision,false);
+  f.inert=false;if(!ok||!f.isConnected)return;
+  render();
+  if(next)typeOrg(orgViewport(),kind);
+ };
+ f.elements.title.onkeydown=ev=>{
+  if(ev.key==='Enter'&&!ev.isComposing){ev.preventDefault();f.nextCard=true;f.requestSubmit();f.nextCard=false}
+ };
+}
+app.addEventListener('click',ev=>{
+ const btn=ev.target.closest('[data-chart-add]');
+ if(btn)inlineChart(btn.dataset.chartAdd);
+ if(ev.target.closest('[data-companies]')){orgCompany='';activeOrgChart=null;render()}
+ if(ev.target.closest('[data-begin-org]'))typeOrg(orgViewport());
+});
+app.addEventListener('dblclick',ev=>{
+ const viewport=ev.target.closest('.org-viewport');
+ if(!viewport||orgHand||orgPlacement||ev.target.closest('.org-card,.org-team-frame,button'))return;
+ typeOrg(viewport,'lead',orgPoint(viewport,ev));
+});
+document.addEventListener('keydown',ev=>{
+ if(ev.isComposing||ev.metaKey||ev.altKey||ev.ctrlKey||dialog.open||document.querySelector('dialog[open]')||ev.target.closest('input,textarea,select,button,[contenteditable=true]'))return;
+ if(ev.key.length===1&&ev.key.trim()&&app.querySelector('.org-viewport')&&companyCan(current.data,actor,'organizations')){
+  ev.preventDefault();typeOrg(orgViewport(),'lead',null,ev.key);
+ }
+});
 

@@ -410,7 +410,7 @@ export function applyOperations(data,project,item,command,actor) {
     const source=command.projectId?data.projects.find(p=>p.id===command.projectId):null;
     requireInput(!command.projectId||canReadProject(data,source,actor),403,'Kein Zugriff auf dieses Projekt.');
     const id=randomUUID();
-    data.organizationCharts.push({id,title,teamIds:[]});
+    data.organizationCharts.push({id,title,teamIds:[],company:text(command.company,160)||data.company.name});
     if(source)(source.organizationChartIds??=[]).push(id);
     return true;
   }
@@ -489,8 +489,8 @@ export function applyOperations(data,project,item,command,actor) {
     const title=text(command.title,100), id=team?.id||randomUUID(), parentId=command.parentId||null;
     const orgKind=command.orgKind||team?.orgKind||'lead';
     requireInput(['resource','lead','staff'].includes(orgKind),400,'Wähle einen Kartentyp.');
-    const leader=orgKind==='lead'?command.leaderId:null;
-    requireInput(orgKind!=='lead'||person(data,leader),400,'Wähle eine Führungskraft für die Leitungsstelle.');
+    const leader=orgKind==='lead'?command.leaderId||null:null;
+    requireInput(!leader||person(data,leader),400,'Unbekannte Führungskraft.');
     requireInput(title&&(!parentId||chart.teamIds.includes(parentId))&&parentId!==id,400,'Gib einen Namen und eine gültige Zuordnung an.');
     const visited=new Set([id]);
     for(let cursor=parentId;cursor&&chart.teamIds.includes(cursor);){
@@ -1114,6 +1114,15 @@ export function studioChange(data,p,c,actor){
     return;
   }
   check(edit,403,'Keine Berechtigung zur Projektbearbeitung.');
+  if(c.op==='renameProject'){
+    check(lead,403,'Nur die Projektleitung kann den Namen ändern.');
+    const title=str(c.title,180);
+    check(title,400,'Gib einen Projektnamen ein.');
+    const charter=p.items.find(item=>item.type==='charter');
+    if(charter?.title===p.title)charter.title=title;
+    p.title=title;
+    return;
+  }
   if(c.op==='priority'){
     check(p.method!=='agile',400,'Bitte die Sprintplanung verwenden.');
     const ids=classicEntries(p).map(i=>i.id);
