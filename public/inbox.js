@@ -1,4 +1,4 @@
-import {budgetLead,canAccessChannel,canReadProject,canReadProjectBroadcast,projectPeople} from './project-data.js';
+import {openPlan,reviewState,budgetLead,canAccessChannel,canReadProject,canReadProjectBroadcast,projectPeople} from './project-data.js';
 
 export function projectEvents(workspace,actor){
   const {data,inbox={}}=workspace;
@@ -32,7 +32,22 @@ export function projectEvents(workspace,actor){
       add('budget',w.skill,w.id,w.at,'Budgetwarnung',w.title+' / '+(w.closedAt?'Warnung beendet':'+'+h(w.forecast-w.limit)+' über Budget'),detail,null,'calculator',
         {closed:!!w.closedAt});
     }
+    const plan=openPlan(p);
     for(const item of p.items){
+      const review=reviewState(data,item,plan);
+      if(!p.closedAt&&!item.archivedAt){
+        const decision=review?.ready&&review.person===actor;
+        const blocked=item.status==='blocked'&&[item.assignee,item.responsible].includes(actor);
+        if(decision||blocked){
+          const history=decision?item.approval.history:item.activity;
+          const cause=plan.before.get(item.id)?.values().next().value;
+          const stamp=history?.at(-1)?.at;
+          const key=decision?['review-needed',item.approval.stageIndex||0,stamp]:['blocked',cause?.id,stamp];
+          add('item',item.id,key,stamp,decision?'Freigabe prüfen':'Blockiert',item.title,
+            decision?'Du bist für die Freigabe zuständig.':cause?'Wartet auf '+cause.title:'Du bist für diese Aufgabe zuständig.',
+            null,'items',{priority:true,itemType:item.type});
+        }
+      }
       const extra={archived:!!item.archivedAt,itemType:item.type};
       for(const [index,a] of (item.activity||[]).entries()){
         add('item',item.id,['activity',a.at,index],a.at,'Aktivität',item.title,
@@ -61,7 +76,7 @@ export function projectEvents(workspace,actor){
       const n=mentions.get(m.id);
       const mentioned=n||m.mentions?.includes(actor);
       add('chat',channel.id,m.id,m.createdAt||n?.createdAt,mentioned?'Erwähnung':'Chat','#'+channel.name,m.body,m.authorId,'chat',
-        {messageId:m.id,noticeId:n?.id,readAt:n?.readAt});
+        {priority:!!mentioned&&m.authorId!==actor,messageId:m.id,noticeId:n?.id,readAt:n?.readAt});
     }
     if(p.closedAt)add('project',p.id,p.closedAt,p.closedAt,'Projekt',p.title,'Projekt abgeschlossen',null,'project');
   }

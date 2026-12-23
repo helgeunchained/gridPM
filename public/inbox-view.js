@@ -18,8 +18,22 @@ export function filteredEvents(rows,tab,query,order){
   }).sort((a,b)=>!a.at||!b.at?Number(!!b.at)-Number(!!a.at):(Date.parse(b.at)-Date.parse(a.at))*(order==='new'?1:-1));
 }
 
+export function inboxBundles(rows){
+  const groups=new Map(),bundles=[];
+  for(const entry of rows){
+    if(entry.source!=='item'||entry.type!=='Aktivität'||entry.priority||!entry.topic){
+      bundles.push([entry]);continue;
+    }
+    if(!groups.has(entry.topic)){
+      const bundle=[];bundles.push(bundle);groups.set(entry.topic,bundle);
+    }
+    groups.get(entry.topic).push(entry);
+  }
+  return bundles;
+}
+
 export function createInbox({app,e,icon,avatar,typeIcons,time,projectLink,personLink,linkedText,context,save,open}){
-  let actor,tab='all',query='',order='new',group='day',rows=[],visible=[],busy=false;
+  let actor,tab='all',query='',order='new',group='focus',rows=[],visible=[],busy=false;
   const selected=new Set();
   const button=(op,caption,attrs='',cls='')=>'<button type="button" class="'+cls+'" data-inbox="'+op+'" '+attrs+'>'+caption+'</button>';
   const tool=(op,symbol,title=actions[op])=>button(op,icon(symbol),'title="'+e(title)+'" aria-label="'+e(title)+'"','inbox-tool');
@@ -31,7 +45,7 @@ export function createInbox({app,e,icon,avatar,typeIcons,time,projectLink,person
   }
   function page(){
     const ctx=context();
-    if(actor!==ctx.actor){actor=ctx.actor;tab='all';query='';order='new';group='day';selected.clear();}
+    if(actor!==ctx.actor){actor=ctx.actor;tab='all';query='';order='new';group='focus';selected.clear();}
     rows=projectEvents(ctx.workspace,actor);
     const count=unreadCount(rows);
     return '<main class="company-content inbox-page"><header><h1>Benachrichtigungen</h1>'+
@@ -39,7 +53,7 @@ export function createInbox({app,e,icon,avatar,typeIcons,time,projectLink,person
       '<div class="inbox-controls"><nav aria-label="Nachrichtenfilter">'+tabs()+'</nav>'+
       '<label class="inbox-search">'+icon('search')+'<input type="search" aria-label="Benachrichtigungen durchsuchen" placeholder="Benachrichtigungen durchsuchen" value="'+e(query)+'"></label>'+
       select('order','Sortierung',order,{new:'Neueste zuerst',old:'Älteste zuerst'})+
-      select('group','Gruppierung',group,{day:'Datum',project:'Projekt',type:'Ereignis',none:'Keine'})+'</div>'+
+      select('group','Gruppierung',group,{focus:'Priorität',day:'Datum',project:'Projekt',type:'Ereignis',none:'Keine'})+'</div>'+
       '<div class="inbox-results">'+results()+'</div></main>';
   }
   function row(r){
@@ -47,7 +61,7 @@ export function createInbox({app,e,icon,avatar,typeIcons,time,projectLink,person
     const involved=[...new Set([r.author,...(r.attendees||[])].filter(Boolean))];
     const date=r.at?new Date(r.at):null;
     const meta=date?dateTime.format(date):'Ohne Zeitangabe';
-    const when=date?(group==='day'?time(r.at):meta):'—';
+    const when=!date&&r.priority?'Offen':date?(group==='day'?time(r.at):meta):'—';
     const summary=[r.authorName,r.detail].filter(Boolean).join(' – ');
     const badges=[r.done?'Erledigt':'',r.muted?'Stumm':''].filter(Boolean).join(', ');
     const muteTitle=scope[r.source]+(r.muted?' wieder aktivieren':' stummschalten');
@@ -68,35 +82,42 @@ export function createInbox({app,e,icon,avatar,typeIcons,time,projectLink,person
     const many=picked.length>0;
     const op=(field,yes,no)=>picked.every(r=>r[field])?no:yes;
     const bulk=[op('done','done','restore'),op('muted','mute','unmute'),op('read','read','unread'),op('saved','save','unsave')];
-    return '<input type="checkbox" data-select-visible aria-label="Alle sichtbaren auswählen" '+(many&&picked.length===visible.length?'checked':'')+'>'+
+    return '<input type="checkbox" data-select-visible aria-label="Alle gefilterten Einträge auswählen" '+(many&&picked.length===visible.length?'checked':'')+'>'+
       '<strong aria-live="polite">'+(many?picked.length+' ausgewählt':visible.length+(visible.length===1?' Eintrag':' Einträge'))+'</strong>'+
       (many?bulk.map(key=>button(key,actions[key])).join('')+button('clear','Auswahl aufheben'):
-      (visible.some(r=>!r.read)?button('read-visible','Alle sichtbaren als gelesen markieren'):''));
+      (visible.some(r=>!r.read)?button('read-visible','Alle als gelesen markieren'):''));
   }
   function results(){
     visible=filteredEvents(rows,tab,query,order);
     const ids=new Set(visible.map(r=>r.id));
     for(const id of selected)if(!ids.has(id))selected.delete(id);
-    const cleanup=tab==='all'&&!query&&!context().workspace.inbox?.dismissed&&visible.some(r=>r.read&&!r.saved);
+    const cleanup=tab==='all'&&!query&&!context().workspace.inbox?.dismissed&&visible.filter(r=>r.read&&!r.saved&&!r.priority).length>=10;
     const groups=new Map();
     const today=dayKey.format(new Date());
     const yesterday=new Date(today+'T12:00Z');yesterday.setUTCDate(yesterday.getUTCDate()-1);
     for(const r of visible){
       const day=r.at?dayKey.format(new Date(r.at)):'';
-      const key=group==='day'?day:group==='type'?r.type:group==='project'?r.projectId:'';
-      const label=group==='day'?(!day?'Ohne Zeitangabe':day===today?'Heute':day===dayKey.format(yesterday)?'Gestern':dateLabel.format(new Date(r.at)))
+      const key=group==='focus'?(r.priority?'focus':'updates'):group==='day'?day:group==='type'?r.type:group==='project'?r.projectId:'';
+      const label=group==='focus'?(r.priority?'Für dich':'Änderungen'):group==='day'?(!day?'Ohne Zeitangabe':day===today?'Heute':day===dayKey.format(yesterday)?'Gestern':dateLabel.format(new Date(r.at)))
         :group==='type'?r.type:group==='project'?r.project:'';
       if(!groups.has(key))groups.set(key,{label,list:[]});
       groups.get(key).list.push(r);
     }
     const banner=cleanup?'<aside class="inbox-clean">'+icon('mailOpen')+'<div><strong>Posteingang aufräumen</strong>'+
-      '<p>Gelesene Einträge nach „Erledigt“ verschieben. Gespeicherte bleiben im Eingang.</p></div>'+
+      '<p>Gelesene Änderungen aufräumen. Gespeicherte und persönliche Hinweise bleiben erhalten.</p></div>'+
       button('cleanup','Gelesene erledigen')+tool('dismiss','closeX','Hinweis ausblenden')+'</aside>':'';
     if(!visible.length)return '<div class="inbox-empty">'+icon('bell')+'<h2>'+(query?'Keine Treffer':tab==='unread'?'Alles gelesen':'Keine Einträge')+'</h2>'+
       (query?button('reset','Suche zurücksetzen'):tab!=='all'?button('reset','Zum Eingang'):'')+'</div>';
+    const renderRows=list=>inboxBundles(list).map(batch=>{
+      if(batch.length===1)return row(batch[0]);
+      const unread=batch.filter(r=>!r.read).length;
+      return '<li class="flow-bundle"><details '+(batch.some(r=>selected.has(r.id))?'open':'')+'><summary>'+
+        e(batch[0].title)+'<small>'+e(batch[0].project)+' / '+batch.length+' Änderungen'+(unread?' / '+unread+' ungelesen':'')+'</small></summary>'+
+        '<ul>'+batch.map(row).join('')+'</ul></details></li>';
+    }).join('');
     return banner+'<div class="inbox-list"><div class="inbox-bulk">'+toolbar()+'</div>'+
-      [...groups.values()].map(({label,list})=>(label?'<h2>'+(group==='project'?projectLink(list[0].projectId):e(label))+' <span>'+list.length+'</span></h2>':'')+
-        '<ul>'+list.map(row).join('')+'</ul>').join('')+'</div>';
+      [...groups.values()].sort((a,b)=>group==='focus'?Number(!!b.list[0].priority)-Number(!!a.list[0].priority):0).map(({label,list})=>(label?'<h2>'+(group==='project'?projectLink(list[0].projectId):e(label))+' <span>'+list.length+'</span></h2>':'')+
+        '<ul>'+renderRows(list)+'</ul>').join('')+'</div>';
   }
   function updateSelection(){
     const bar=app.querySelector('.inbox-bulk');
@@ -146,7 +167,7 @@ export function createInbox({app,e,icon,avatar,typeIcons,time,projectLink,person
     const source=btn.closest('[data-event]')?.dataset.event;
     const item=visible.find(r=>r.id===source);
     let ids=source?[source]:[...selected];
-    if(op==='cleanup'){ids=visible.filter(r=>r.read&&!r.saved).map(r=>r.id);op='done';}
+    if(op==='cleanup'){ids=visible.filter(r=>r.read&&!r.saved&&!r.priority).map(r=>r.id);op='done';}
     if(op==='read-visible'){ids=visible.filter(r=>!r.read).map(r=>r.id);op='read';}
     const opening=op==='open';
     if(opening&&item.read){open(item);return;}
