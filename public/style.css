@@ -3710,3 +3710,13 @@ body.quiet-work #app .project-layout>main{max-height:100dvh}
  .jp-ask{font-size:15px}.jp-chart-form{flex-wrap:wrap}
  #jp-form .jp-chip{padding:7px 8px;font-size:12px}
 }
+
+.jp-first{display:flex;align-items:center;gap:6px;margin:6px 0 16px}
+.jp-first .st-btn{padding:8px 11px;color:var(--muted);border-radius:8px;display:inline-flex;align-items:center;gap:7px}
+.jp-first .st-btn:first-child{color:var(--st-accent);background:var(--st-active);font-weight:550}
+#jp-form details summary{cursor:pointer;color:var(--muted);font-size:13px;padding:5px 0}
+#jp-form details[open] summary{margin-bottom:7px}
+#jp-form label:has(input:focus-visible){outline:2px solid var(--st-accent);outline-offset:2px}
+#jp-form footer{position:sticky;bottom:-15px;background:var(--st-card);padding:7px 0}
+@media(min-width:761px){#jp-form{max-height:calc(100% - 85px)}.jp-shell.manual #jp-form{max-height:none}}
+@media(max-width:760px){#jp-form footer{bottom:-10px}}

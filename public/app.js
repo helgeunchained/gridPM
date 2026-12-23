@@ -158,7 +158,10 @@ const planningContext=()=>({avatar,actionCard,data:current.data,project:project(
 const notesHidden=()=>preferences.getItem('offspan-notes:'+projectId)==='hidden';
 function camera() {
   const key = projectId + ':' + (studioId||'Canvas') + ':' + layer;
-  if (!cameras.has(key)) cameras.set(key,{ x:150, y:0, zoom:1 });
+  if (!cameras.has(key)) {
+    const example=demoSession&&projectId==='launch'&&layer===2;
+    cameras.set(key,example?{x:-45,y:-220,zoom:innerWidth<950 ? 0.72 : 1/1.2}:{x:150,y:0,zoom:1});
+  }
   return cameras.get(key);
 }
 
@@ -3333,7 +3336,7 @@ function scrumBacklogView(){
     (goal?'<div><small>Produktziel</small>'+open(goal)+'</div>':'')+epicSummary+'</div>'+
     '<div class="scrum-board" data-scrum-rank="'+!!rank+'" data-scrum-plan="'+!!canPlan+'">'+
     '<section class="scrum-column" data-scrum-drop="backlog"><header><h2>Product Backlog <small>'+unplanned.length+'</small></h2>'+
-      (create?b(bootstrapIcon('plus-lg')+' Item','new-item','data-type="user_story"','button'):'')+'</header>'+
+      (create?b(bootstrapIcon('plus-lg')+' User Story','new-item','data-type="user_story"','button'):'')+'</header>'+
       (unplanned.length?unplanned.map((item,index)=>card(item,null,index)).join(''):'<p class="scrum-empty">Keine ungeplanten Items.</p>')+'</section>'+
     '<section class="scrum-column" '+(sprint&&sprint.status!=='done'?'data-scrum-drop="sprint" data-sprint="'+e(sprint.id)+'"':'')+
       '><header><h2>Sprintplanung</h2><div class="scrum-sprint-actions">'+
@@ -4792,7 +4795,7 @@ function stDocument(native=''){
  };
  const actions='<div class="paper-info">'+(charter&&c?b('Auftragsdetails','item','data-id="'+e(c.id)+'"','text-button'):'')+'<small role="status" id="st-saving"></small></div>';
  const start='<div class="st-paper nb-paper '+(views.length?'with-views':'')+(charter?' nb-charter':m.type!=='notes'&&views.length&&!local?.blocked?' nb-compact':'')+'">';
- const content=start+actions+
+ const content=start+actions+(charter?firstPlanAction():'')+
  (local?.blocked?'<details><summary>Lokaler Entwurf mit abweichendem Stand</summary>'+stClean(local.body)+'</details>':'')+
  order.map(key=>{
   if(key.startsWith('text:'))return editor(key.slice(5));
@@ -5415,6 +5418,14 @@ document.addEventListener('click',async ev=>{
  if(['go','block','settings','agents','desk','panel','inbox','full','timer'].includes(op)&&!stSafeNav())return;
  switch(op){
  case 'home':if(stSafeNav()){studioPanel='';projectId=null;page='overview';render()}return;
+ case 'hideFirst':firstPlanId=null;btn.closest('.jp-first')?.remove();return;
+ case 'firstPlan':{
+  if(!stSafeNav()||!m||projectId!==firstPlanId||!stEdit())return;
+  stGo(id);
+  if(m.type==='Backlog')createItemDialog('user_story');
+  else startCanvasItem('work_package',null,null);
+  return;
+ }
  case 'advanced':{
   const form=document.querySelector('[data-stform=quick]');
   const fields=form?Object.fromEntries(new FormData(form)):{};
@@ -6003,7 +6014,7 @@ function createItemDialog(defaultType,parentId=null,fromGantt=false,kanbanStatus
   const structure=project().method==='agile'&&scrumStructure.includes(defaultType);
   const types=structure?[defaultType]:fromCanvasBacklog?canvasBacklogTypes:parentId?['task']:itemTypesForCreation(kanbanStatus);
   const type=types.includes(defaultType)?defaultType:types[0];
-  const title=structure?typeNames[type]+' anlegen':kanbanStatus?'Neues Item / '+statusNames[kanbanStatus]:types.length===1?typeNames[type]+' anlegen':'Neues Item';
+  const title=modal.fromBacklog&&type==='user_story'?'User Story anlegen':structure?typeNames[type]+' anlegen':kanbanStatus?'Neues Item / '+statusNames[kanbanStatus]:types.length===1?typeNames[type]+' anlegen':'Neues Item';
   const sprintChild=['sprint_goal','sprint_backlog'].includes(type);
   const sprints=availableStructureSprints(project(),type);
   showModal(title,'<form id="new-item-form" class="create-fields">'+
@@ -10836,21 +10847,29 @@ window.addEventListener('popstate',event=>{
 import {demoChoices} from './project-data.js';
 
 const steps=['Projektname','Projekttyp','Beschreibung','Module','Projektdaten','Team'];
-let journey=null;
+let journey=null,firstPlanId=null;
 function startJourney(){
  if(actor!=='lea'||demoPreview)return;
- journey={step:0,done:[],title:'',method:'classic',description:'',modules:[],team:false,members:[],emails:'',startsOn:dashboardDayFormat.format(new Date()),deadline:'',manual:false,busy:false};
+ journey??={step:0,done:[],title:'',method:'classic',description:'',modules:[],members:[],emails:'',startsOn:dashboardDayFormat.format(new Date()),deadline:'',manual:false,busy:false};
  projectId=null;page='journey';studioPanel='';render();
 }
 function journeyTypes(d){
  return stSections.flatMap(([,keys])=>keys).filter(k=>k!=='chat'&&k!=='finances'&&k!=='time'&&k!=='resources'&&(d.method==='classic'||k!=='Gantt'));
 }
+function firstPlanAction(){
+ if(!projectId||projectId!==firstPlanId||!stEdit())return '';
+ const scrum=project().method==='agile';
+ const target=stModules().find(m=>m.type===(scrum?'Backlog':'Canvas'));
+ if(!target||items().some(i=>i.type===(scrum?'user_story':'work_package')))return '';
+ return '<div class="jp-first">'+stBtn('firstPlan',icon('plus-lg')+(scrum?' Erste User Story ins Backlog schreiben':' Erstes Arbeitspaket im Grid anlegen'),target.id)+
+ stBtn('hideFirst',icon('closeX'),'','','Hinweis ausblenden')+'</div>';
+}
 function journeyQuestions(d){
- return ['Wie heißt dein Projekt?','Wie möchtet ihr planen?','Was soll am Ende erreicht sein?','Welche Arbeitsbereiche brauchst du?','Welche Daten möchtest du mitführen?',d.team?'Wer soll mitarbeiten?':'Möchtest du erst einmal allein starten?'];
+ return ['Wie heißt dein Projekt?','Wie möchtet ihr planen?','Was soll am Ende erreicht sein?','Welche Arbeitsbereiche brauchst du?','Was möchtest du zusätzlich planen oder erfassen?','Wer soll mitarbeiten?'];
 }
 function journeyAnswers(d){
  return [d.title,d.method==='classic'?'Classic':'Scrum',d.description||'Später ergänzen',d.modules.filter(k=>journeyTypes(d).includes(k)).map(k=>studioTypes[k][0]).join(', ')||'Nur Projektauftrag',
- [...d.modules.filter(k=>['time','finances','resources'].includes(k)).map(k=>studioTypes[k][0]),d.team?'Im Team':'Allein'].join(', '),
+ d.modules.filter(k=>['time','finances','resources'].includes(k)).map(k=>studioTypes[k][0]).join(', ')||'Später ergänzen',
  [...d.members.map(name),d.emails].filter(Boolean).join(', ')||'Nur ich'];
 }
 function journeyFields(i,d){
@@ -10861,11 +10880,18 @@ function journeyFields(i,d){
  case 0:return field('',steps[i],'<input name="title" maxlength="180" required placeholder="z. B. Eröffnung Hamburg" value="'+e(d.title)+'">');
  case 1:return '<div class="jp-method">'+[['classic','Classic','Arbeitspakete und Meilensteine'],['agile','Scrum','Backlog, Sprints und User Stories']].map(([key,title,copy])=>'<label><input type="radio" name="method" value="'+key+'" '+(d.method===key?'checked':'')+'><span><b>'+title+'</b><small>'+copy+'</small></span></label>').join('')+'</div>';
  case 2:return field('',steps[i],'<textarea rows="3" maxlength="4000" name="description" placeholder="Ziel, Anlass und Umfang …">'+e(d.description)+'</textarea>');
- case 3:return '<div class="jp-chips">'+journeyTypes(d).map(module).join('')+'</div><small>Der Projektauftrag ist immer dabei. Du kannst Module später ergänzen.</small>';
- case 4:return '<div class="jp-chips">'+module('finances')+module('time')+module('resources')+(d.manual?'':chip('team','Kollegen einladen',d.team,'team','people'))+'</div><small>Budget und Zeiten kannst du später über „+ Modul“ ergänzen. Einladungen aktivieren keinen Chat.</small>';
- case 5:return '<label class="jp-team"><input type="checkbox" name="team" '+(d.team?'checked':'')+'> Gemeinsam arbeiten</label><div class="jp-invites" '+(!d.team?'hidden':'')+'><div class="jp-chips">'+current.data.people.filter(p=>p.id!==actor).map(p=>chip(p.id,p.name,d.members.includes(p.id),'member','people')).join('')+'</div>'+
+ case 3:{
+  const main=d.method==='classic'?['Canvas','Kanban','Gantt']:['Backlog','Kanban','Canvas'];
+  const other=journeyTypes(d).filter(k=>!main.includes(k));
+  return '<small>'+(d.method==='classic'?'Im Grid verknüpfst du Arbeitspakete. Kanban zeigt den Stand, Gantt die Termine.':'Im Backlog planst du Stories und Sprints. Kanban zeigt den Stand, das Grid die Zusammenhänge.')+'</small>'+
+   '<div class="jp-chips">'+main.map(module).join('')+'</div><details '+(other.some(k=>d.modules.includes(k))?'open':'')+'><summary>Weitere Module</summary><div class="jp-chips">'+other.map(module).join('')+'</div></details>'+
+   '<small>Ohne Auswahl startest du mit dem Projektauftrag. Du kannst jederzeit Module ergänzen.</small>';
+ }
+ case 4:return '<div class="jp-chips">'+module('finances')+module('time')+module('resources')+'</div><small>Alles optional. Du kannst die Auswahl später in der Seitenleiste ändern.</small>';
+ case 5:return '<div class="jp-invites"><div class="jp-chips">'+current.data.people.filter(p=>p.id!==actor).map(p=>chip(p.id,p.name,d.members.includes(p.id),'member','people')).join('')+'</div>'+
+ (demoSession?'<small>Wähle Personen aus dem Demoteam oder starte allein. Es werden keine E-Mails verschickt.</small></div>':
  field('','Neue Kollegen','<textarea rows="2" name="emails" placeholder="E-Mail-Adressen mit Komma trennen">'+e(d.emails)+'</textarea>')+
- '<small>'+(demoSession?'Nur Beispieldaten verwenden. Die Demo verschickt keine Nachrichten.':current.mailReady?'Neue Adressen werden vorgemerkt. Den Versand bestätigst du nach der Anlage.':'Neue Adressen werden vorgemerkt. Der Mailversand ist nicht eingerichtet.')+'</small></div>';
+ '<small>'+(current.mailReady?'Neue Adressen werden vorgemerkt. Den Versand bestätigst du nach der Anlage.':'Neue Adressen werden vorgemerkt. Der Mailversand ist nicht eingerichtet.')+'</small></div>');
  }
 }
 function journeyMarkup(){
@@ -10885,7 +10911,7 @@ function journeyMarkup(){
  '<details><summary>Termine</summary><div class="jp-method"><label>Projektstart<input type="date" name="startsOn" value="'+e(d.startsOn)+'"></label><label>Zieldatum<input type="date" name="deadline" value="'+e(d.deadline)+'"></label></div></details>':journeyFields(d.step,d);
  return '<main class="company-content jp-main"><div class="jp-shell '+(d.manual?'manual':'')+'">'+head+(d.manual?'':checklist)+'<section class="jp-chat">'+(d.manual?'':thread)+
  '<form id="jp-form">'+fields+'<div role="alert"></div><footer>'+(!d.manual&&d.step?control('back','Zurück'):'')+
- '<span></span>'+(!d.manual&&[2,3,4].includes(d.step)?control('skip','Später'):'')+'<button class="jp-primary" '+(d.busy?'disabled':'')+'>'+(d.manual||d.step===5?'Projekt anlegen':'Weiter')+' '+icon('right')+'</button></footer></form></section></div></main>';
+ '<span></span><button class="jp-primary" '+(d.busy?'disabled':'')+'>'+(d.manual||d.step===5?'Projekt anlegen':'Weiter')+' '+icon('right')+'</button></footer></form></section></div></main>';
 }
 function readJourney(form){
  const d=journey,v=new FormData(form);
@@ -10895,7 +10921,7 @@ function readJourney(form){
   if(box.checked)d.modules.push(box.value);
  }
  if(d.method==='agile')d.modules=d.modules.filter(k=>k!=='Gantt');
- if(form.querySelector('[name=team]'))d.team=v.has('team');
+
  if(form.querySelector('[name=member]'))d.members=v.getAll('member');
  if(!d.title.trim())d.done=d.done.filter(i=>i!==0);
 }
@@ -10903,33 +10929,38 @@ function journeyFocus(){
  const form=app.querySelector('#jp-form');if(!form)return;
  const thread=app.querySelector('.jp-thread');
  if(thread)thread.scrollTop=thread.scrollHeight;
- if(!journey.manual)form.querySelector('input:not([type=checkbox],[type=radio]),textarea:not(.jp-invites textarea)')?.focus({preventScroll:true});
+ if(!journey.manual){
+  form.querySelector('input:not([type=checkbox],[type=radio]),textarea:not(.jp-invites textarea),input[type=radio]:checked,input[type=checkbox]')?.focus({preventScroll:true});
+  if(innerWidth<740)form.closest('.jp-chat').scrollIntoView({block:'nearest'});
+ }
 }
 app.addEventListener('input',ev=>{
  const f=ev.target.closest('#jp-form');if(!f)return;
  const el=ev.target;
- if(el.name==='team')for(const box of f.querySelectorAll('[name=team]'))box.checked=el.checked;
+
  readJourney(f);
  if(el.name==='method'&&journey.manual){
   const area=f.querySelectorAll('fieldset')[3];
   area.innerHTML='<legend>Module</legend>'+journeyFields(3,journey);
  }
- const inv=f.querySelector('.jp-invites');if(inv)inv.hidden=!journey.team;
+
  f.querySelector('[role=alert]').textContent='';
 });
 app.addEventListener('click',ev=>{
  const btn=ev.target.closest('[data-jp]');if(!btn||journey?.busy)return;
  const op=btn.dataset.jp,d=journey;
  if(op==='cancel'){journey=null;page=demoSession?'demoStart':'projects';render();return}
- if(op==='manual')d.manual=!d.manual;
+ if(op==='manual'){
+  d.manual=!d.manual;
+  if(!d.manual){
+   const filled=[d.title.trim(),true,d.description.trim(),d.modules.some(k=>journeyTypes(d).includes(k)),d.modules.some(k=>!journeyTypes(d).includes(k))];
+   d.done=filled.flatMap((v,i)=>v||d.done.includes(i)?[i]:[]);
+   d.step=filled.findIndex((_,i)=>!d.done.includes(i));
+   if(d.step<0)d.step=5;
+  }
+ }
  else if(op==='back')d.step--;
- else if(op==='skip'){
-  if(d.step===2)d.description='';
-  if(d.step===3)d.modules=d.modules.filter(k=>!journeyTypes(d).includes(k));
-  if(d.step===4){d.modules=d.modules.filter(k=>journeyTypes(d).includes(k));d.team=false}
-  if(!d.done.includes(d.step))d.done.push(d.step);
-  d.step++;
- }else d.step=Number(op);
+ else d.step=Number(op);
  render();
 });
 app.addEventListener('submit',async ev=>{
@@ -10952,9 +10983,9 @@ app.addEventListener('submit',async ev=>{
   f.querySelector('[role=alert]').textContent='Prüfe Projektstart und Zieldatum.';
   f.elements.startsOn.focus();return;
  }
- const addresses=d.team?[...new Set(d.emails.toLowerCase().split(/[,;\s]+/).filter(Boolean))]:[];
+ const addresses=!demoSession?[...new Set(d.emails.toLowerCase().split(/[,;\s]+/).filter(Boolean))]:[];
  if(addresses.some(a=>!/^\S+@[^@\s]+\.\S+$/.test(a)))return error('Prüfe die E-Mail-Adressen.');
- const memberIds=new Set(d.team?d.members:[]),newPeople=[];
+ const memberIds=new Set(d.members),newPeople=[];
  for(const email of addresses){
   const person=current.data.people.find(p=>p.email?.toLowerCase()===email);
   if(person)memberIds.add(person.id);else newPeople.push({name:email.split('@')[0],email,invite:true});
@@ -10965,7 +10996,7 @@ app.addEventListener('submit',async ev=>{
  d.busy=false;form.inert=false;
  if(!ok)return error(toast.textContent);
  const p=current.data.projects.at(-1);
- journey=null;selectProject(p.id);app.querySelector('#st-doc')?.focus();
+ firstPlanId=p.id;journey=null;selectProject(p.id);app.querySelector('#st-doc')?.focus();
  if(!demoSession&&current.mailReady&&newPeople.length)offerMail(p,newPeople);
 });
 
