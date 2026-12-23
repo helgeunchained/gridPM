@@ -1,0 +1,770 @@
+{
+  "platformTitle": "offspan.pm",
+  "asOf": "2027-03-18",
+  "company": {
+    "id": "nordwerk",
+    "name": "Nordwerk GmbH"
+  },
+  "organizationCharts": [
+    {
+      "id": "company",
+      "title": "Unternehmensorganisation",
+      "teamIds": [
+        "operations",
+        "commercial",
+        "product"
+      ]
+    },
+    {
+      "id": "launch",
+      "title": "Launch-Organisation",
+      "teamIds": [
+        "operations",
+        "commercial",
+        "product",
+        "legal"
+      ]
+    }
+  ],
+  "teams": [
+    {
+      "id": "operations",
+      "name": "Operations",
+      "parentId": null,
+      "competencies": [
+        "Projektleitung",
+        "Distribution / Logistik"
+      ]
+    },
+    {
+      "id": "commercial",
+      "name": "Commercial Management",
+      "parentId": "operations",
+      "competencies": [
+        "CRM & Kampagnen",
+        "Finanzen"
+      ]
+    },
+    {
+      "id": "product",
+      "name": "Produkt & Entwicklung",
+      "parentId": "operations",
+      "competencies": [
+        "Entwicklung",
+        "Design"
+      ]
+    },
+    {
+      "id": "legal",
+      "name": "Legal",
+      "parentId": null,
+      "competencies": [
+        "Rechtswesen"
+      ]
+    }
+  ],
+  "people": [
+    {
+      "id": "lea",
+      "name": "Lea Meier",
+      "competencies": [
+        "Projektleitung"
+      ],
+      "teamId": "operations",
+      "email": "lea@nordwerk.example"
+    },
+    {
+      "id": "jana",
+      "name": "Jana Weber",
+      "competencies": [
+        "CRM & Kampagnen"
+      ],
+      "teamId": "commercial",
+      "email": "jana@nordwerk.example"
+    },
+    {
+      "id": "nora",
+      "name": "Nora Beck",
+      "competencies": [
+        "Rechtswesen"
+      ],
+      "teamId": "legal",
+      "email": "nora@nordwerk.example"
+    },
+    {
+      "id": "amir",
+      "name": "Amir Kaya",
+      "competencies": [
+        "Entwicklung"
+      ],
+      "teamId": "product",
+      "email": "amir@nordwerk.example"
+    },
+    {
+      "id": "mila",
+      "name": "Mila Roth",
+      "competencies": [
+        "Design"
+      ],
+      "teamId": "product",
+      "email": "mila@nordwerk.example"
+    },
+    {
+      "id": "sam",
+      "name": "Sam Fischer",
+      "competencies": [
+        "Distribution / Logistik"
+      ],
+      "teamId": "operations",
+      "email": "sam@nordwerk.example"
+    },
+    {
+      "id": "eva",
+      "name": "Eva Wolf",
+      "competencies": [
+        "Finanzen"
+      ],
+      "teamId": "commercial",
+      "email": "eva@nordwerk.example"
+    }
+  ],
+  "projects": [
+    {
+      "id": "launch",
+      "title": "Circular Launch DACH",
+      "method": "classic",
+      "health": "off_track",
+      "deadline": "2027-03-26",
+      "items": [
+        {
+          "id": "charter",
+          "type": "charter",
+          "title": "Circular Launch DACH",
+          "status": "done",
+          "projectLead": "lea",
+          "criticalPath": true,
+          "scope": [
+            "CRM-Mailing",
+            "Retourenportal",
+            "Logistikpilot DACH"
+          ],
+          "outOfScope": [
+            "Rollout außerhalb DACH"
+          ],
+          "budgetRef": "budget",
+          "deadline": "2027-03-26",
+          "businessNeed": "Nordwerk will das neue Angebot in DACH kontrolliert einführen und den Rücknahmeprozess im Pilot unter echten Bedingungen erproben.",
+          "goalId": "goal",
+          "sponsorId": "eva",
+          "approverId": "eva",
+          "approvedBudget": 85000,
+          "decisionAuthority": "Die Projektleitung priorisiert die Arbeit innerhalb des genehmigten Rahmens. Änderungen an Budgetrahmen oder Auftragsumfang werden mit dem Sponsor abgestimmt.",
+          "approvalRequirements": "Versand mit Legal-Freigabe. Die Projektleitung bestätigt die Pilotbereitschaft und der Sponsor nimmt das Projektergebnis ab.",
+          "requirements": [
+            "Pilotkundschaft kann Retouren digital einreichen.",
+            "Das CRM-Mailing ist vor Versand rechtlich geprüft."
+          ],
+          "assumptions": [
+            "Das Pilotteam steht für den vereinbarten Zeitraum zur Verfügung."
+          ],
+          "constraints": [
+            "Pilot auf den DACH-Markt begrenzt.",
+            "Genehmigter Budgetrahmen und Projekt-Deadline gelten für den Pilot."
+          ],
+          "highLevelRisks": [
+            "Eine verzögerte Legal-Freigabe gefährdet den Versandtermin."
+          ],
+          "externalDependencies": [
+            "Die Logistikpartner müssen die Rücknahmestellen für den Pilot bereitstellen."
+          ]
+        },
+        {
+          "id": "goal",
+          "type": "project_goal",
+          "title": "Retourenpilot in DACH starten",
+          "status": "todo",
+          "criticalPath": true,
+          "successCriteria": [
+            {
+              "metric": "Digital eingereichte Pilot-Retouren",
+              "target": 80,
+              "unit": "percent"
+            }
+          ]
+        },
+        {
+          "id": "stakeholders",
+          "type": "stakeholders",
+          "title": "Launch-Steuerkreis",
+          "status": "in_progress",
+          "projectLead": "lea",
+          "stakeholderIds": [
+            "lea",
+            "nora",
+            "eva",
+            "sam"
+          ]
+        },
+        {
+          "id": "budget",
+          "type": "budget",
+          "title": "Budget für Launch und Pilot",
+          "status": "in_progress",
+          "financials": {
+            "currency": "EUR",
+            "target": 85000,
+            "planned": 82000,
+            "actual": 36750
+          }
+        },
+        {
+          "id": "crm",
+          "startsOn": "2027-03-11",
+          "dueOn": "2027-03-17",
+          "type": "work_package",
+          "title": "CRM-Mailing erstellen",
+          "status": "done",
+          "responsible": "jana",
+          "criticalPath": true,
+          "checklist": [
+            {
+              "title": "Mailing erstellen",
+              "done": true
+            },
+            {
+              "title": "Testversand abnehmen",
+              "done": true
+            }
+          ]
+        },
+        {
+          "id": "copy",
+          "startsOn": "2027-03-12",
+          "type": "task",
+          "title": "Mailingtext und Segmentierung prüfen",
+          "status": "done",
+          "assignee": "jana",
+          "dueOn": "2027-03-16",
+          "competency": "CRM & Kampagnen"
+        },
+        {
+          "id": "legal",
+          "type": "approval",
+          "title": "CRM-Mailing rechtlich freigeben",
+          "status": "todo",
+          "responsible": "nora",
+          "criticalPath": true,
+          "approval": {
+            "decision": "pending",
+            "fileRequired": true,
+            "assetId": "mailing-v2",
+            "history": [
+              {
+                "decision": "changes_requested",
+                "assetId": "mailing-v1",
+                "by": "nora",
+                "note": "Abmeldelink im Footer ergänzen."
+              }
+            ]
+          }
+        },
+        {
+          "id": "mailing",
+          "type": "deliverable",
+          "title": "Versandfreigabe für CRM-Mailing",
+          "status": "blocked",
+          "assignee": "jana",
+          "dueOn": "2027-03-19",
+          "criticalPath": true,
+          "requiredApprovalIds": [
+            "legal"
+          ]
+        },
+        {
+          "id": "portal",
+          "startsOn": "2027-03-12",
+          "dueOn": "2027-03-23",
+          "type": "work_package",
+          "title": "Retourenportal für den Pilotbetrieb vorbereiten",
+          "status": "in_progress",
+          "responsible": "amir",
+          "criticalPath": true
+        },
+        {
+          "id": "design",
+          "startsOn": "2027-03-15",
+          "type": "task",
+          "title": "Retourenformular gestalten",
+          "status": "todo",
+          "assignee": "eva",
+          "dueOn": "2027-03-19",
+          "competency": "Design",
+          "flags": [
+            "competency_mismatch"
+          ],
+          "description": "Das Formular soll den Retourengrund und die bevorzugte Abgabeoption erfassen.",
+          "checklist": [
+            {
+              "title": "Formularvarianten gestalten",
+              "done": false
+            },
+            {
+              "title": "Fehlerzustände ergänzen",
+              "done": false
+            }
+          ]
+        },
+        {
+          "id": "portal_release",
+          "type": "deliverable",
+          "title": "Retourenportal zur Abnahme bereitstellen",
+          "status": "todo",
+          "assignee": "amir",
+          "dueOn": "2027-03-23",
+          "criticalPath": true
+        },
+        {
+          "id": "logistics",
+          "startsOn": "2027-03-18",
+          "dueOn": "2027-03-25",
+          "type": "work_package",
+          "title": "Rücknahmestellen vorbereiten",
+          "status": "in_progress",
+          "responsible": "sam",
+          "financials": {
+            "currency": "EUR",
+            "target": 12000,
+            "planned": 13300,
+            "actual": 9600
+          },
+          "flags": [
+            "budget_overrun"
+          ]
+        },
+        {
+          "id": "readiness",
+          "type": "approval",
+          "title": "Pilotbetrieb organisatorisch freigeben",
+          "status": "todo",
+          "responsible": "lea",
+          "approval": {
+            "decision": "pending",
+            "fileRequired": false
+          }
+        },
+        {
+          "id": "pilot",
+          "type": "milestone",
+          "title": "Pilotbetrieb gestartet",
+          "status": "blocked",
+          "assignee": "lea",
+          "dueOn": "2027-03-26",
+          "criticalPath": true,
+          "requiredApprovalIds": [
+            "readiness"
+          ]
+        }
+      ],
+      "links": [
+        {
+          "source": "charter",
+          "target": "crm",
+          "type": "authorizes"
+        },
+        {
+          "source": "charter",
+          "target": "portal",
+          "type": "authorizes"
+        },
+        {
+          "source": "charter",
+          "target": "logistics",
+          "type": "authorizes"
+        },
+        {
+          "source": "crm",
+          "target": "copy",
+          "type": "contains"
+        },
+        {
+          "source": "portal",
+          "target": "design",
+          "type": "contains"
+        },
+        {
+          "source": "crm",
+          "target": "legal",
+          "type": "blocks"
+        },
+        {
+          "source": "legal",
+          "target": "mailing",
+          "type": "blocks"
+        },
+        {
+          "source": "portal",
+          "target": "portal_release",
+          "type": "blocks"
+        },
+        {
+          "source": "mailing",
+          "target": "pilot",
+          "type": "blocks"
+        },
+        {
+          "source": "portal_release",
+          "target": "pilot",
+          "type": "blocks"
+        },
+        {
+          "source": "logistics",
+          "target": "readiness",
+          "type": "blocks"
+        },
+        {
+          "source": "readiness",
+          "target": "pilot",
+          "type": "blocks"
+        },
+        {
+          "source": "pilot",
+          "target": "goal",
+          "type": "contributes_to"
+        }
+      ]
+    },
+    {
+      "id": "portal-scrum",
+      "title": "Retourenportal – Produktentwicklung",
+      "method": "agile",
+      "health": "on_track",
+      "deadline": "2027-04-09",
+      "items": [
+        {
+          "id": "scrum-charter",
+          "type": "charter",
+          "title": "Retourenportal weiterentwickeln",
+          "status": "done",
+          "projectLead": "lea",
+          "criticalPath": true,
+          "scope": [
+            "Digitaler Retourenstatus"
+          ],
+          "outOfScope": [
+            "Internationalisierung"
+          ],
+          "deadline": "2027-04-09",
+          "businessNeed": "Pilotkundinnen und Pilotkunden sollen ihren Retourenstatus selbst einsehen können.",
+          "goalId": "product-goal",
+          "sponsorId": "eva",
+          "approverId": "lea",
+          "decisionAuthority": "Der Product Owner priorisiert das Product Backlog im vereinbarten Rahmen.",
+          "approvalRequirements": "Ein Increment erfüllt die Definition of Done und wird im Sprint Review gemeinsam geprüft.",
+          "requirements": [
+            "Statusdaten des Logistikpartners müssen im Portal verfügbar sein."
+          ],
+          "assumptions": [
+            "Der Logistikpartner liefert Statusdaten für Pilot-Retouren."
+          ],
+          "constraints": [
+            "Der betrachtete Umfang ist auf die Pilotgruppe begrenzt."
+          ],
+          "highLevelRisks": [
+            "Lückenhafte Statusdaten können die Auskunft einschränken."
+          ],
+          "externalDependencies": [
+            "Verfügbarkeit der Schnittstelle des Logistikpartners."
+          ]
+        },
+        {
+          "id": "product-goal",
+          "type": "product_goal",
+          "title": "Kunden können ihren Retourenstatus selbst abrufen",
+          "status": "in_progress",
+          "criticalPath": true,
+          "successCriteria": [
+            {
+              "metric": "Pilot-Retouren mit abrufbarem Status",
+              "target": 90,
+              "unit": "percent"
+            }
+          ]
+        },
+        {
+          "id": "product-backlog",
+          "type": "product_backlog",
+          "title": "Retourenportal Product Backlog",
+          "status": "in_progress",
+          "responsible": "lea",
+          "orderedItemIds": [
+            "story-status",
+            "story-email",
+            "spike-carrier"
+          ]
+        },
+        {
+          "id": "sprint",
+          "type": "sprint",
+          "title": "Sprint 1 – Status sichtbar machen",
+          "status": "in_progress",
+          "startsOn": "2027-03-22",
+          "endsOn": "2027-04-02",
+          "sprintGoalId": "sprint-goal",
+          "sprintBacklogId": "sprint-backlog"
+        },
+        {
+          "id": "sprint-goal",
+          "type": "sprint_goal",
+          "title": "Pilotkunden sehen ihren aktuellen Retourenstatus",
+          "status": "in_progress"
+        },
+        {
+          "id": "sprint-backlog",
+          "type": "sprint_backlog",
+          "title": "Sprint Backlog für Statusabfrage",
+          "status": "in_progress",
+          "orderedItemIds": [
+            "story-status",
+            "spike-carrier"
+          ]
+        },
+        {
+          "id": "epic",
+          "startsOn": "2027-03-22",
+          "dueOn": "2027-04-02",
+          "type": "epic",
+          "title": "Retourentransparenz",
+          "status": "in_progress"
+        },
+        {
+          "id": "story-status",
+          "startsOn": "2027-03-22",
+          "type": "user_story",
+          "title": "Als Kundin möchte ich den Status meiner Retoure sehen",
+          "status": "in_progress",
+          "assignee": "amir",
+          "dueOn": "2027-03-31",
+          "competency": "Entwicklung",
+          "acceptanceCriteria": [
+            "Status kann anhand der Retourennummer geöffnet werden",
+            "Unbekannte Retourennummer zeigt einen verständlichen Hinweis"
+          ]
+        },
+        {
+          "id": "story-email",
+          "type": "user_story",
+          "title": "Als Kunde möchte ich über den Eingang meiner Retoure informiert werden",
+          "status": "todo",
+          "flags": [
+            "clarification"
+          ]
+        },
+        {
+          "id": "spike-carrier",
+          "startsOn": "2027-03-22",
+          "type": "spike",
+          "title": "Statusdaten des Logistikpartners prüfen",
+          "status": "todo",
+          "assignee": "sam",
+          "dueOn": "2027-03-25",
+          "competency": "Distribution / Logistik"
+        },
+        {
+          "id": "task-api",
+          "startsOn": "2027-03-24",
+          "type": "task",
+          "title": "Status-Endpunkt im Portal anbinden",
+          "status": "todo",
+          "assignee": "amir",
+          "dueOn": "2027-03-29",
+          "competency": "Entwicklung"
+        },
+        {
+          "id": "increment",
+          "type": "increment",
+          "title": "Nutzbare Statusabfrage für Pilotkunden",
+          "status": "todo",
+          "definitionOfDone": [
+            "Akzeptanzkriterien geprüft",
+            "Im Pilot erreichbar",
+            "Support-Dokumentation aktualisiert"
+          ]
+        }
+      ],
+      "links": [
+        {
+          "source": "scrum-charter",
+          "target": "product-goal",
+          "type": "authorizes"
+        },
+        {
+          "source": "epic",
+          "target": "story-status",
+          "type": "contains"
+        },
+        {
+          "source": "epic",
+          "target": "story-email",
+          "type": "contains"
+        },
+        {
+          "source": "story-status",
+          "target": "task-api",
+          "type": "contains"
+        },
+        {
+          "source": "spike-carrier",
+          "target": "task-api",
+          "type": "blocks"
+        },
+        {
+          "source": "story-status",
+          "target": "increment",
+          "type": "contributes_to"
+        },
+        {
+          "source": "increment",
+          "target": "product-goal",
+          "type": "contributes_to"
+        }
+      ]
+    }
+  ],
+  "presence": {
+    "online": [
+      "lea",
+      "nora",
+      "amir"
+    ],
+    "editing": [
+      {
+        "personId": "nora",
+        "projectId": "launch",
+        "itemId": "legal"
+      }
+    ]
+  },
+  "absences": [
+    {
+      "personId": "sam",
+      "type": "vacation",
+      "from": "2027-03-17",
+      "through": "2027-03-19"
+    }
+  ],
+  "calendar": [
+    {
+      "projectId": "launch",
+      "title": "Walkthrough – Launch-Freigaben",
+      "startsAt": "2027-03-18T10:00:00+01:00",
+      "attendeeIds": [
+        "lea",
+        "jana",
+        "nora"
+      ]
+    },
+    {
+      "projectId": "portal-scrum",
+      "title": "Daily Stand-up",
+      "startsAt": "2027-03-18T14:30:00+01:00",
+      "recurrence": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+      "attendeeIds": [
+        "amir",
+        "mila"
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "id": "mailing-v1",
+      "projectId": "launch",
+      "title": "CRM-Mailing – Version 1",
+      "provider": "offspan"
+    },
+    {
+      "id": "mailing-v2",
+      "projectId": "launch",
+      "title": "CRM-Mailing – Version 2",
+      "provider": "offspan"
+    }
+  ],
+  "costEntries": [
+    {
+      "projectId": "launch",
+      "itemId": "logistics",
+      "title": "Material für Rücknahmestellen",
+      "amount": 1400,
+      "currency": "EUR",
+      "status": "pending_approval",
+      "requestedBy": "sam",
+      "approvedBy": null,
+      "reviewerId": "eva"
+    }
+  ],
+  "channels": [
+    {
+      "id": "launch-legal",
+      "projectId": "launch",
+      "name": "freigaben"
+    },
+    {
+      "id": "launch-pilot",
+      "projectId": "launch",
+      "name": "pilotbetrieb"
+    }
+  ],
+  "messages": [
+    {
+      "id": "m1",
+      "channelId": "launch-legal",
+      "authorId": "jana",
+      "body": "@Nora, der Abmeldelink ist jetzt in Version 2. Kannst du die Legal-Freigabe prüfen?",
+      "itemRefs": [
+        "legal"
+      ],
+      "mentions": [
+        "nora"
+      ]
+    }
+  ],
+  "workflows": [
+    {
+      "id": "launch-mailing",
+      "title": "CRM-Mailing mit Legal-Freigabe",
+      "version": 1,
+      "method": "classic",
+      "sourceProjectId": "launch",
+      "sourceItemIds": [
+        "crm",
+        "copy",
+        "legal",
+        "mailing"
+      ],
+      "include": {
+        "structure": true,
+        "dependencies": true,
+        "checklists": true,
+        "competencies": true,
+        "assignees": false,
+        "dates": false,
+        "assets": false,
+        "history": false
+      }
+    }
+  ],
+  "walkthroughs": [
+    {
+      "id": "launch-critical",
+      "projectId": "launch",
+      "mode": "critical_first",
+      "queue": [
+        "legal",
+        "mailing",
+        "portal_release",
+        "readiness",
+        "pilot"
+      ],
+      "focusedIndex": 0
+    }
+  ]
+}

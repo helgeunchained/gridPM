@@ -1,0 +1,33 @@
+:root {
+  --type-size-micro: 9px;
+  --type-size-tag: 10px;
+  --type-size-meta: 11px;
+  --type-size-control-sm: 12px;
+  --type-size-body: 13px;
+  --type-size-widget: 14px;
+  --type-size-card-title: 15px;
+  --type-size-section: 17px;
+  --type-size-page: 32px;
+  --type-size-company: 40px;
+  --type-size-welcome: clamp(32px, 5vw, 90px);
+  --type-size-hero: clamp(35px, 6.12vw, 88px);
+}
+
+@media (max-width: 900px) {
+  :root { --type-size-company: 32px; }
+}
+
+@media (max-width: 680px) {
+  :root { --type-size-welcome: clamp(23px, 5vw, 34px); }
+}
+
+@media (max-width: 640px) {
+  :root { --type-size-company: 24px; }
+}
+
+:root {
+  --type-family-body: Inter, system-ui, sans-serif;
+  --type-family-heading: var(--type-family-body);
+}
+
+h1, h2, h3, h4, h5, h6 { font-family: var(--type-family-heading); }

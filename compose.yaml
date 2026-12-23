@@ -1,0 +1,34 @@
+name: gridpm
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${OFFSPAN_PORT:-3281}:8080"
+    environment:
+      DATABASE_URL: postgres://offspan:offspan-local@db:5432/offspan
+      OFFSPAN_DEMO: "1"
+      SUPRGRID_LOCAL_ACCOUNTS: "${SUPRGRID_LOCAL_ACCOUNTS:-0}"
+      SUPRGRID_BOOTSTRAP_CODE: "${SUPRGRID_BOOTSTRAP_CODE:-}"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: offspan
+      POSTGRES_PASSWORD: offspan-local
+      POSTGRES_DB: offspan
+    volumes:
+      - offspan-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U offspan -d offspan"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+volumes:
+  offspan-data:
