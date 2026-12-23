@@ -3759,3 +3759,14 @@ body.quiet-work #app .project-layout>main{max-height:100dvh}
 #app .nb-desk .st-byline #actor{width:auto;max-width:100%;font-size:13px;font-weight:550;min-height:32px}
 #dialog .flow-hint .delivery-action{justify-self:start;padding:2px 0;color:var(--st-accent);font-size:12px}
 #app .delivery-event .inbox-kind{font-size:12px;white-space:normal;line-height:1.35}
+
+.delivery-review{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:16px;font-size:13px;line-height:1.55;overflow-wrap:anywhere}
+.delivery-review :is(label,footer){display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.delivery-review input{border:1px solid var(--line);border-radius:6px;padding:6px 10px;background:transparent;color:inherit;font:inherit}
+#st-popup .delivery-review table{min-width:0;border-collapse:collapse;width:100%;font-size:12px;text-align:left;table-layout:fixed;font-variant-numeric:tabular-nums}
+.delivery-review :is(td,th){border-bottom:1px solid var(--line);padding:9px 5px;text-align:left}
+.delivery-review td:last-child,#app .delivery-action{color:var(--st-accent);font-weight:550}
+.delivery-review th,.delivery-review small{color:var(--muted);font-size:12px;font-weight:450}
+.delivery-review p{color:#ab592c}
+.delivery-review footer button{margin-left:auto}
+@media(max-width:540px){#st-popup .delivery-review table{font-size:11px}#st-popup .delivery-review :is(td,th){padding:8px 2px;white-space:normal}}

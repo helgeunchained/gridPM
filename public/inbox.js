@@ -36,10 +36,15 @@ export function projectEvents(workspace,actor){
     for(const {item,risk,mine} of deliveryAlerts(data,p,actor,plan)){
       const change=risk.changes?.at(-1);
       const event=change||risk;
-      const label=risk.resolved?'Entwarnung':change?'Risiko wieder offen':risk.date?'Liefertermin prüfen':'Terminrisiko';
-      const date=risk.date&&Number.isFinite(Date.parse(risk.date))&&new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(risk.date));
-      const detail=[risk.text,!risk.resolved&&risk.delay&&risk.delay+(risk.delay===1?' Tag':' Tage')+' Verzug',
-        !risk.resolved&&date&&'Frühestens '+date,mine&&'Betrifft '+mine.title].filter(Boolean).join(' / ');
+      const label=risk.adoption?'Termine angepasst':risk.confirmed?'Lieferverzug bestätigt':risk.resolved?'Entwarnung':change?'Risiko wieder offen':risk.date?'Liefertermin prüfen':'Terminrisiko';
+      const format=value=>new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value));
+      const date=risk.date&&Number.isFinite(Date.parse(risk.date))&&format(risk.date);
+      const adopted=risk.adoption?.changes.find(c=>c.id===mine?.id)||(!mine&&risk.adoption?.changes[0]);
+      const detail=[risk.text,adopted&&'Neuer Termin '+format(adopted.newEnd)+' / Baseline '+risk.adoption.version,
+        risk.adoption&&!adopted&&'Eigener Termin unverändert / Baseline '+risk.adoption.version,
+        risk.confirmed&&!risk.adoption&&'Bestätigt für '+format(risk.confirmed.date),
+        !risk.confirmed&&!risk.resolved&&risk.delay&&risk.delay+(risk.delay===1?' Tag':' Tage')+' Verzug',
+        !risk.confirmed&&!risk.resolved&&date&&'Frühestens '+date,mine&&'Betrifft '+mine.title].filter(Boolean).join(' / ');
       add('item',item.id,['delivery',risk.id,risk.changes?.length||0],event.at,label,item.title,detail,event.by,'alert',
         {itemType:item.type,priority:event.by!==actor,delivery:true});
     }
