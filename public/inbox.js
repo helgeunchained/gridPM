@@ -1,4 +1,4 @@
-import {openPlan,reviewState,budgetLead,canAccessChannel,canReadProject,canReadProjectBroadcast,projectPeople} from './project-data.js';
+import {deliveryAlerts,openPlan,reviewState,budgetLead,canAccessChannel,canReadProject,canReadProjectBroadcast,projectPeople} from './project-data.js';
 
 export function projectEvents(workspace,actor){
   const {data,inbox={}}=workspace;
@@ -33,6 +33,16 @@ export function projectEvents(workspace,actor){
         {closed:!!w.closedAt});
     }
     const plan=openPlan(p);
+    for(const {item,risk,mine} of deliveryAlerts(data,p,actor,plan)){
+      const change=risk.changes?.at(-1);
+      const event=change||risk;
+      const label=risk.resolved?'Entwarnung':change?'Risiko wieder offen':risk.date?'Liefertermin prüfen':'Terminrisiko';
+      const date=risk.date&&Number.isFinite(Date.parse(risk.date))&&new Intl.DateTimeFormat('de-DE',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(risk.date));
+      const detail=[risk.text,!risk.resolved&&risk.delay&&risk.delay+(risk.delay===1?' Tag':' Tage')+' Verzug',
+        !risk.resolved&&date&&'Frühestens '+date,mine&&'Betrifft '+mine.title].filter(Boolean).join(' / ');
+      add('item',item.id,['delivery',risk.id,risk.changes?.length||0],event.at,label,item.title,detail,event.by,'alert',
+        {itemType:item.type,priority:event.by!==actor,delivery:true});
+    }
     for(const item of p.items){
       const review=reviewState(data,item,plan);
       if(!p.closedAt&&!item.archivedAt){

@@ -65,7 +65,7 @@ export function createInbox({app,e,icon,avatar,typeIcons,time,projectLink,person
     const summary=[r.authorName,r.detail].filter(Boolean).join(' – ');
     const badges=[r.done?'Erledigt':'',r.muted?'Stumm':''].filter(Boolean).join(', ');
     const muteTitle=scope[r.source]+(r.muted?' wieder aktivieren':' stummschalten');
-    return '<li class="inbox-row'+(checked?' is-selected':'')+(r.read?'':' is-unread')+'" data-event="'+e(r.id)+'">'+
+    return '<li class="inbox-row'+(checked?' is-selected':'')+(r.delivery?' delivery-event':'')+(r.read?'':' is-unread')+'" data-event="'+e(r.id)+'">'+
       '<input type="checkbox" aria-label="'+e(r.title)+' auswählen" '+(checked?'checked':'')+'>'+
       '<span class="inbox-symbol">'+icon(typeIcons[r.itemType]||r.symbol)+'</span>'+
       '<div class="inbox-subject"><small>'+projectLink(r.projectId)+(badges?' / '+badges:'')+'<span>'+e(r.type)+'</span></small>'+

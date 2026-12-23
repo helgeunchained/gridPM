@@ -3747,3 +3747,15 @@ body.quiet-work #app .project-layout>main{max-height:100dvh}
  #app .top-actions:has(.watch-toggle){gap:0}
  #app .inbox-page .inbox-subject>span{white-space:normal;overflow-wrap:anywhere;line-height:1.45}
 }
+
+.delivery-note{display:grid;min-width:0;gap:4px;padding:10px 12px;border-left:2px solid #c78c42;background:light-dark(#fbf8f2,#28241e);font-size:13px;line-height:1.55;overflow-wrap:anywhere;border-radius:3px 7px 7px 3px;margin:6px 0}
+.delivery-note strong,.delivery-note svg{color:light-dark(#89551b,#efbf84);font-weight:550}
+.delivery-note small,.delivery-path small{color:var(--muted);font-size:12px}
+#app .delivery-note button[data-st=viewrisk]{white-space:normal;text-align:left;padding:0;line-height:1.5;font-weight:550}
+.delivery-path summary{font-size:12px;cursor:pointer;padding:4px 0;color:var(--st-accent)}
+.delivery-path .flow-source{padding:4px 0;gap:0 10px}
+#app .delivery-event .inbox-subject>span{display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+#app .nb-desk .st-byline{display:flex;flex-wrap:wrap}
+#app .nb-desk .st-byline #actor{width:auto;max-width:100%;font-size:13px;font-weight:550;min-height:32px}
+#dialog .flow-hint .delivery-action{justify-self:start;padding:2px 0;color:var(--st-accent);font-size:12px}
+#app .delivery-event .inbox-kind{font-size:12px;white-space:normal;line-height:1.35}
