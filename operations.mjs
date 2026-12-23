@@ -1,5 +1,8 @@
 import {skillForecast} from './public/capacity.js';
 import {berlinDateTime,calendarProposals,calendarTitleBody,needsTimeCheck,orgAnchoredResource,orgParent} from './public/planning.js';
+import {isDeepStrictEqual} from 'node:util';
+import {schedulePlan} from './public/schedule.js';
+import {deliveryRole,deliveryRevision} from './public/project-data.js';
 import {randomUUID} from 'node:crypto';
 import {focusMs,focusTimer,timerElapsed,timerChoices,paperOrder,classicEntries,budgetSnapshot,canCreateProjectItem,budgetLead,budgetBase,competencyRate,estimateTotals,canReadProject, approvalSteps, approvalWorkflow, charterApprovalWorkflowId, charterListFields, charterNeedsReview, charterTextFields, companyCan, companyTags, entityTagIds, tagColors, companyRoleId, companyRoleRights, companyRoles, companyRights, companyViewRights, defaultApprovalWorkflows, definitionOfDoneTemplates, stakeholderTextFields, itemReviewFields, itemFlagOptions, releaseStatusOptions, workflowsFor} from './public/project-data.js';
 
@@ -1077,12 +1080,55 @@ export function studioChange(data,p,c,actor){
     p.parts.find(x=>x.id===scope).planned=c.planned===''?null:amount(c.planned);
     return;
   }
+  if(c.op==='confirmDelivery'||c.op==='applyDelivery'){
+    const risk=item?.risks?.find(r=>r.id===c.riskId);
+    check(risk&&!risk.resolved&&!risk.adoption,409,'Die Meldung ist nicht mehr offen.');
+    const role=deliveryRole(p,item,risk,actor);
+    const apply=c.op==='applyDelivery';
+    check(apply?role==='lead':role==='reporter',403,'Du darfst diese Änderung nicht übernehmen.');
+    check(day(c.date),400,'Prüfe das Lieferdatum.');
+    const proposal=deliveryRevision(p,item,c.date);
+    check(!proposal.error,400,proposal.error);
+    const at=new Date().toISOString();
+    if(!apply){
+      risk.confirmed={by:actor,at,date:c.date};
+      (risk.changes??=[]).push({by:actor,at,kind:'confirmed'});
+      return;
+    }
+    const plan=schedulePlan(p);
+    const last=p.scheduleBaselines?.at(-1);
+    const reuse=last&&isDeepStrictEqual(last.plan,plan);
+    const version=reuse?last.version:(last?.version||0)+1;
+    const entries=new Map(p.items.map(i=>[i.id,i]));
+    // Validate the full set before modifying any dates or saving the snapshot.
+    const writes=proposal.changes.map(change=>{
+      const original=entries.get(change.id);
+      const next={...original};
+      const patch={dueOn:change.newEnd};
+      if(change.newStart!==change.start)patch.startsOn=change.newStart;
+      editItemSchedule(next,patch);
+      return {original,next};
+    });
+    if(!reuse)(p.scheduleBaselines??=[]).push({version,createdAt:at,createdBy:actor,
+      reason:('Vor Lieferverzug bei '+item.title+' – '+risk.text).slice(0,500),plan});
+    for(const {original,next} of writes){
+      Object.assign(original,next);
+      (original.activity??=[]).push({at,actor,action:'Termin angepasst wegen Lieferverzug / Baseline '+version});
+    }
+    risk.adoption={at,by:actor,date:c.date,version,changes:proposal.changes,manual:proposal.manual};
+    risk.resolved=true;
+    (risk.changes??=[]).push({at,by:actor,kind:'applied',resolved:true});
+    return;
+  }
   if(c.op==='risk'){
     check(item,400,'Item fehlt.');
     const risks=item.risks??=[];
     if(c.resolve){
       const r=risks.find(x=>x.id===c.resolve);
-      check(r&&(edit||r.by===actor),403,'Kein Zugriff.');r.resolved=!r.resolved;
+      check(r&&(edit||r.by===actor),403,'Kein Zugriff.');
+      check(!r.adoption,409,'Für einen weiteren Verzug bitte eine neue Meldung anlegen.');
+      r.resolved=!r.resolved;
+      if(r.resolved)delete r.confirmed;
       (r.changes??=[]).push({at:new Date().toISOString(),by:actor,resolved:r.resolved});
     }else{
       check(Number.isInteger(c.delay)&&c.delay>=0&&c.delay<=9999&&(!c.date||typeof c.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(c.date)&&Number.isFinite(Date.parse(c.date))&&new Date(c.date).toISOString().slice(0,10)===c.date),400,'Zeitangabe prüfen.');

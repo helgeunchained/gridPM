@@ -773,7 +773,7 @@ export function recentWork(items,now){
   if(item.archivedAt)continue;
   const events=[...(item.activity||[]),...(item.approval?.history||[]),...(item.risks||[]).flatMap(r=>[
    {at:r.at,action:'Risiko gemeldet'},
-   ...(r.changes||[]).map(change=>({at:change.at,action:change.resolved?'Risiko geschlossen':'Risiko wieder geöffnet'}))
+   ...(r.changes||[]).map(change=>({at:change.at,action:change.kind==='applied'?'Lieferverzug übernommen':change.kind==='confirmed'?'Lieferverzug bestätigt':change.resolved?'Risiko geschlossen':'Risiko wieder geöffnet'}))
   ])];
   for(const event of events){
    const at=Date.parse(event.at);
@@ -809,7 +809,7 @@ export function myFocus(data,projects,actor,today){
 // the same delay twice when a calendar date was also supplied.
 export function deliveryImpact(p,source,risk,plan=openPlan(p)){
  const due=source.dueOn||source.endsOn;
- const earliest=risk.date||(due&&risk.delay?scheduleDate(scheduleDay(due)+risk.delay):null);
+ const earliest=risk.confirmed?.date||risk.date||(due&&risk.delay?scheduleDate(scheduleDay(due)+risk.delay):null);
  const following=plan.downstream(source.id);
  const scope=[source,...following];
  const ids=new Set(scope.map(i=>i.id));
@@ -851,4 +851,44 @@ export function deliveryAlerts(data,p,actor,plan=openPlan(p)){
   }
  }
  return result;
+}
+
+// A binding plan uses the entire dependency graph. A confirmed delivery is
+// the input date, not permission to complete the source or its successors.
+export function deliveryRole(p,item,risk,actor){
+ if(!actor||!item||!risk||(!risk.delay&&!risk.date)||p.closedAt||risk.resolved||item.archivedAt||item.status==='done'||
+   ['charter','budget','stakeholders'].includes(item.type)||item.approval?.decision==='approved')return '';
+ if(p.items.find(i=>i.type==='charter'&&!i.archivedAt)?.projectLead===actor)return 'lead';
+ return !risk.confirmed&&[risk.by,item.assignee,item.responsible].includes(actor)?'reporter':'';
+}
+
+export function deliveryRevision(p,source,date){
+ const due=i=>i.dueOn||i.endsOn||'';
+ const old=due(source);
+ const valid=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&scheduleDate(scheduleDay(value))===value;
+ if(!valid(date)||old&&date<=old||source.startsOn&&date<source.startsOn)
+  return {error:old?'Wähle ein Lieferdatum nach dem bisherigen Termin.':'Prüfe das Lieferdatum.'};
+ const graph=openPlan(p);
+ const before=graph.before.get(source.id)||[];
+ const point=['milestone','approval'].includes(source.type);
+ if([...before].some(i=>due(i)&&(point?due(i)>date:due(i)>=date)))
+  return {error:'Das Lieferdatum kollidiert mit einer offenen Vorarbeit.'};
+ const simulation={...p,items:p.items.map(i=>i.id===source.id?{...i,status:'done',completedOn:date}:i)};
+ const predicted=projectSchedule(simulation,'0001-01-01').forecast;
+ const changes=[],manual=[];
+ const add=(i,start,end)=>changes.push({id:i.id,title:i.title,start:i.startsOn||'',end:due(i),newStart:start||'',newEnd:end});
+ add(source,source.startsOn,date);
+ for(const i of graph.downstream(source.id)){
+  const next=predicted.get(i.id);
+  if(!valid(due(i))||!Number.isFinite(next?.end)||graph.missing.has(i.id)||
+     i.type==='charter'||i.approval?.decision==='approved'||i.sprintClosure){
+   manual.push({id:i.id,title:i.title});continue;
+  }
+  if(next.end<=scheduleDay(due(i)))continue;
+  const start=i.startsOn&&i.status!=='in_progress'&&i.type!=='milestone'?scheduleDate(next.start):i.startsOn;
+  const end=scheduleDate(next.end);
+  if(!valid(end)||start&&!valid(start))return {error:'Der neue Termin liegt außerhalb des gültigen Datumsbereichs.'};
+  add(i,start,end);
+ }
+ return {changes,manual,exceeds:!!p.deadline&&changes.some(c=>c.newEnd>p.deadline)};
 }
