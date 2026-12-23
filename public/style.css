@@ -3720,3 +3720,30 @@ body.quiet-work #app .project-layout>main{max-height:100dvh}
 #jp-form footer{position:sticky;bottom:-15px;background:var(--st-card);padding:7px 0}
 @media(min-width:761px){#jp-form{max-height:calc(100% - 85px)}.jp-shell.manual #jp-form{max-height:none}}
 @media(max-width:760px){#jp-form footer{bottom:-10px}}
+
+/* Linked decisions in the item, summary, work area and inbox */
+.flow-hint{display:grid;gap:12px;padding:12px 15px;margin-bottom:16px;background:var(--st-rail);border-radius:9px;font-size:13px}
+.flow-hint strong,.flow-task strong{font-weight:550;font-size:12px;color:var(--st-accent)}
+.flow-source{display:flex;align-items:baseline;justify-content:space-between;gap:4px 12px;flex-wrap:wrap}
+.flow-source .text-button{white-space:normal;text-align:left;padding:5px 0;overflow-wrap:anywhere;min-width:0}
+.flow-source small,.flow-hint summary,.flow-fold summary,.flow-context,.flow-bundle small{font-size:12px;color:var(--muted)}
+.flow-hint summary,.flow-fold summary,.flow-bundle summary{cursor:pointer;padding:7px 0}
+.flow-fold{padding:5px 0;border-bottom:1px solid var(--line)}
+#app .nb-summary-grid section{min-width:0;overflow-wrap:anywhere}
+#app .nb-summary .nb-stat{flex-wrap:wrap;gap:6px;min-width:0}
+#app .nb-summary .nb-stat>span{white-space:normal;overflow-wrap:anywhere;min-width:0}
+#app .nb-columns-desk .st-tabs{flex-wrap:wrap;display:flex}
+.flow-task>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:7px;justify-content:space-between}
+.flow-task{overflow-wrap:anywhere}
+.flow-context{display:block;margin:12px 0}
+.flow-bundle{list-style:none;padding:6px 12px;border-bottom:1px solid var(--line)}
+.flow-bundle summary{font-weight:520;font-size:13px;overflow-wrap:anywhere}
+.flow-bundle small{display:block;font-weight:400;padding:4px 0 0 16px}
+.flow-bundle .inbox-row small{padding:0}
+@media(max-width:640px){.flow-bundle{padding-inline:3px}.flow-hint .flow-source{display:grid}.flow-source small{margin-bottom:6px}}
+@media(max-width:600px){
+ #app .nb-summary .nb-stat{display:grid;grid-template-columns:minmax(0,1fr);justify-content:start;gap:3px}
+ #app .nb-summary .nb-stat span+span{text-align:left;color:var(--muted);font-size:12px}
+ #app .top-actions:has(.watch-toggle){gap:0}
+ #app .inbox-page .inbox-subject>span{white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+}

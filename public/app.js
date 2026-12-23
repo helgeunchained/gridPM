@@ -3,6 +3,7 @@ import {focusMs,focusTimer,timerElapsed,timerChoices,classicEntries,paperOrder,p
 import {references,splitReferences} from './bot-references.js';
 import {weekOf,capacity,hours,effortParts,skillForecast,estimatedSkills} from './capacity.js';
 import {projectEvents,unreadCount,changeInbox} from './inbox.js';
+import {openPlan,reviewState as pendingReview,recentWork,myFocus} from './project-data.js';
 import {createInbox} from './inbox-view.js';
 import { assetBrowser,assetLibraries,libraryQuery,localLibrary,assetTree } from './asset-browser.js';
 import { mountWorkflowBuilder } from './workflow-builder.js';
@@ -707,6 +708,7 @@ const notificationInbox=createInbox({
   open(event){
     const target=current.data.projects.find(p=>p.id===event.projectId);
     if(!target||!canSeeProject(target))return;
+    if(event.source==='item'&&!event.archived&&target.id===projectId)return itemModal(event.ref);
     if(selectProject(target.id,true,event.source==='plan'?'Gantt':'Dashboard')===false)return;
     switch(event.source){
       case 'report':setAgentTab('jobs');render();reportResult(event.reportId);break;
@@ -4987,9 +4989,22 @@ function nbNote(text){
 }
 function stSummary(){
  const p=project(),scope=stScope(),all=items().filter(i=>!scope||i.subprojectId===scope),budget=scopeBudget();
- const work=all.filter(i=>!projectAnchor(i)),done=work.filter(i=>i.status==='done').length;
+ const plan=openPlan(p);
+ const reviews=all.map(i=>[i,pendingReview(current.data,i,plan)]).filter(([,r])=>r?.ready);
+ const changes=recentWork(all,Date.now());
+ const work=all.filter(i=>!projectAnchor(i)&&!['budget','stakeholders'].includes(i.type)),done=work.filter(i=>i.status==='done').length;
  const risks=stRisk().filter(r=>!r.resolved&&(!scope||r.item.subprojectId===scope));
- const attention=work.filter(i=>i.status!=='done'&&(i.status==='blocked'||itemOverdue(i)));
+ const attention=work.filter(i=>i.status!=='done'&&(i.status==='blocked'||itemOverdue(i)||plan.missing.has(i.id)));
+ const impact=i=>{
+  const count=plan.downstream(i.id).length;
+  return count?' / '+count+(count===1?' Folgeaufgabe':' Folgeaufgaben'):'';
+ };
+ const reason=i=>{
+  const cause=plan.before.get(i.id)?.values().next().value;
+  if(plan.missing.has(i.id))return 'Freigabe fehlt';
+  if(cause)return (itemOverdue(i)?'Überfällig / ':'')+'Wartet auf '+itemLink(cause);
+  return itemOverdue(i)?'Überfällig seit '+e(formatDate(itemDueDate(i))):'Blockiert';
+ };
  const milestones=work.filter(i=>i.type==='milestone'&&i.status!=='done').sort((a,b)=>(itemDueDate(a)||'z').localeCompare(itemDueDate(b)||'z'));
  const costs=all.map(i=>[i,itemBudget(i).actual]).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
  const limit=budget.approved??budget.planned??budget.target;
@@ -4997,35 +5012,53 @@ function stSummary(){
  const row=(label,value)=>'<div class="nb-stat"><span>'+label+'</span><span>'+value+'</span></div>';
  const bar=(n,max)=>max>0?'<progress aria-label="Anteil" value="'+Math.max(0,Math.min(n,max))+'" max="'+max+'"></progress>':'';
  const empty=text=>'<p class="muted">'+text+'</p>';
+ const history=Array.from(Map.groupBy(changes,c=>c.item.id).values(),batch=>{
+  const stamp=c=>e(formatDate(scheduleDateFormatter.format(c.at)))+' '+e(time(c.at));
+  const [last,...earlier]=batch;
+  return row(itemLink(last.item),e(last.action)+' / '+stamp(last))+
+   (earlier.length?'<details class="flow-fold"><summary>Frühere Änderungen ('+earlier.length+')</summary>'+
+    earlier.map(c=>row(e(c.action),stamp(c))).join('')+'</details>':'');
+ });
+ const sources=work.map(i=>row(itemLink(i),status(i))).join('');
+ const pending=reviews.map(([i,r])=>row(itemLink(i),e(name(r.person))+impact(i))).join('');
+ const showBudget=stModules().some(m=>m.type==='finances')||budget.actual>0||limit>0;
  return '<div class="nb-summary"><div class="nb-metrics">'+metric('Projektende',formatDate(p.deadline))+
- metric('Fortschritt',work.length?Math.round(done/work.length*100)+' %':'—')+metric('Ist-Kosten',money(budget.actual))+
- metric(budget.approved!=null?'Freigegeben':budget.planned!=null?'Geplant':'Soll',money(limit))+'</div>'+
- nbNote(done+' von '+work.length+' Items erledigt / '+risks.length+' '+(risks.length===1?'offenes Risiko':'offene Risiken')+' / '+attention.length+' blockiert oder überfällig'+
- (milestones.length?' / Nächster Meilenstein: '+milestones[0].title:''))+
- '<div class="nb-summary-grid"><section><h3>Budget</h3>'+row('Ist-Kosten',money(budget.actual))+bar(budget.actual,limit)+
+ metric('Fortschritt',work.length?Math.round(done/work.length*100)+' %':'—')+(showBudget?metric('Ist-Kosten',money(budget.actual))+
+ metric(budget.approved!=null?'Freigegeben':budget.planned!=null?'Geplant':'Soll',money(limit)):metric('Risiken',risks.length)+metric('Freigaben offen',reviews.length))+'</div>'+
+ (work.length?'<details class="flow-fold"><summary>'+done+' von '+work.length+' erledigt</summary>'+sources+'</details>':'')+
+ '<div class="nb-summary-grid"><section>'+
+ (pending?'<h3>Zur Entscheidung</h3>'+pending:'')+
+ '<h3>Handlungsbedarf</h3>'+(attention.map(i=>row(itemLink(i),reason(i)+impact(i))).join('')||empty('Keine Blockaden oder überfälligen Aufgaben.'))+
+ '<h3>Letzte 7 Tage</h3>'+(history.length?history.slice(0,4).join('')+(history.length>4?'<details class="flow-fold"><summary>Weitere Änderungen</summary>'+history.slice(4).join('')+'</details>':''):empty('Keine Änderungen in diesem Zeitraum dokumentiert.'))+
+ '</section><section>'+(showBudget?'<h3>Budget</h3>'+row('Ist-Kosten',money(budget.actual))+bar(budget.actual,limit)+
  (limit>0?row(budget.actual>limit?'Überschreitung':'Verbleibend',money(Math.abs(limit-budget.actual))):empty('Kein Budget festgelegt.'))+
- '<h3>Höchste Ist-Kosten je Item</h3>'+(costs.map(([i,n])=>row(itemLink(i),money(n))+bar(n,costs[0][1])).join('')||empty('Keine Kosten auf Items gebucht.'))+
- '</section><section><h3>Meilensteine</h3>'+(milestones.map(i=>row(itemLink(i),formatDate(itemDueDate(i)))).join('')||empty('Keine offenen Meilensteine.'))+
- '<h3>Offene Risiken</h3>'+(risks.map(r=>row(stBtn('viewrisk',e(r.text),r.id),itemLink(r.item))).join('')||empty('Keine offenen Risiken.'))+
- '<h3>Handlungsbedarf</h3>'+(attention.map(i=>row(itemLink(i),status(i)+overdueTag(i))).join('')||empty('Keine blockierten oder überfälligen Items.'))+'</section></div></div>';
+ (costs.length?'<details class="flow-fold"><summary>Größte Kostenpositionen</summary>'+costs.map(([i,n])=>row(itemLink(i),money(n))).join('')+'</details>':''):'')+
+ '<h3>Meilensteine</h3>'+(milestones.map(i=>row(itemLink(i),formatDate(itemDueDate(i)))).join('')||empty('Keine offenen Meilensteine.'))+
+ '<h3>Offene Risiken</h3>'+(risks.map(r=>row(stBtn('viewrisk',e(r.text),r.id),itemLink(r.item))).join('')||empty('Keine offenen Risiken.'))+'</section></div></div>';
 }
 function stDesktop(){
  const today=dashboardDayFormat.format(new Date());
  const week=new Date();week.setDate(week.getDate()+6);
  const end=dashboardDayFormat.format(week);
- const filter=stPref('deskFilter','today');
+ const filter=stPref('deskFilter','focus');
  const projects=visibleProjects().filter(p=>!p.closedAt);
- const rows=projects.flatMap(p=>p.items.filter(i=>!i.archivedAt&&i.status!=='done'&&[i.assignee,i.responsible,i.projectLead,activeApprovalStep(current.data,i)?.personId].includes(actor)).map(i=>[p,i]));
- rows.sort((a,b)=>(itemDueDate(a[1])||'z').localeCompare(itemDueDate(b[1])||'z'));
- const shown=rows.filter(([,i])=>filter==='all'||(filter==='approval'?i.approval:itemDueDate(i)&&itemDueDate(i)<=(filter==='today'?today:end)));
+ const rows=myFocus(current.data,projects,actor,today);
+ const shown=rows.filter(({rank,due,decision})=>filter==='focus'?rank<4:filter==='all'||(filter==='approval'?decision:due&&due<=(filter==='today'?today:end)));
+ const link=(p,i)=>entityLink(i.title,{itemId:i.id,projectId:p.id});
+ const task=({p,item,due,decision,waiting,blocked})=>{
+  const label=decision?'Freigabe prüfen':item.status==='blocked'?'Blockiert':blocked?'Wartet':due===today?'Heute fällig':'';
+  return '<div class="st-task flow-task"><div>'+link(p,item)+(label?'<strong>'+label+'</strong>':'')+'</div>'+
+    '<small>'+e(p.title)+(due?' / '+(due<today?'Überfällig seit ':'')+e(formatDate(due)):'')+
+    (waiting?' / Wartet auf '+link(p,waiting):'')+'</small></div>';
+ };
  const events=projects.flatMap(p=>dashboardCalendarEvents(p).filter(a=>a.day===today&&(!a.attendeeIds?.length||a.attendeeIds.includes(actor)))).sort((a,b)=>a.startsAt.localeCompare(b.startsAt));
  return '<div class="st-desk nb-desk"><div class="st-byline">'+avatar(actor)+'<strong>'+e(name(actor))+'</strong>'+b('Profil und Einstellungen','account','','text-button')+'</div>'+
  (myTimer()?stBtn('timer',icon('clock')+' Timer　<span data-elapsed>'+elapsedTime(myTimer())+'</span>'):'')+
- nbNote(rows.length+' '+(rows.length===1?'offene Aufgabe':'offene Aufgaben')+' / '+rows.filter(([,i])=>itemDueDate(i)===today).length+' heute fällig / '+events.length+' '+(events.length===1?'Termin':'Termine')+' heute')+
- '<div class="nb-columns-desk"><section><h3>Meine Aufgaben</h3><div class="st-tabs">'+[['all','Alle'],['today','Heute'],['week','7 Tage'],['approval','Freigaben']].map(([k,t])=>stBtn('deskFilter',t,k,k===filter?'active':'')).join('')+'</div>'+
- (shown.map(([p,i])=>'<div class="st-task">'+entityLink(i.title,{itemId:i.id,projectId:p.id})+'<small>'+e(p.title)+(itemDueDate(i)?' / '+(itemOverdue(i)?'Überfällig seit ':'')+formatDate(itemDueDate(i)):'')+'</small></div>').join('')||'<p class="muted">'+(rows.length?'Keine Aufgaben in dieser Auswahl. '+stBtn('deskFilter','Alle anzeigen','all'):'Keine offenen Aufgaben.')+'</p>')+
+ '<div class="nb-columns-desk"><section><div class="st-tabs">'+[['focus','Im Fokus'],['today','Heute'],['week','7 Tage'],['approval','Freigaben'],['all','Alle']].map(([k,t])=>stBtn('deskFilter',t,k,k===filter?'active':'')).join('')+'</div>'+
+ (filter==='focus'?'<small class="flow-context">Deine Freigaben, fällige Aufgaben und Blockaden</small>':'')+
+ (shown.map(task).join('')||'<p class="muted">'+(rows.length?'Keine Aufgaben in dieser Auswahl. '+stBtn('deskFilter','Alle anzeigen','all'):'Keine offenen Aufgaben.')+'</p>')+
  '</section><aside><h3>Mein Tag am '+formatDate(today)+'</h3>'+(events.length?events.map(a=>'<p>'+dashboardClockFormat.format(new Date(a.startsAt))+'　'+e(a.title)+'</p>').join(''):'<p class="muted">Heute keine Termine.</p>')+
- dayTimes(today)+projectSignals(projects,true)+'<h3>Meine Projekte</h3>'+projects.filter(p=>p.memberIds?.includes(actor)||rows.some(([x])=>x.id===p.id)).map(p=>'<div class="nb-data-row">'+projectLink(p.id)+'</div>').join('')+'</aside></div></div>';
+ dayTimes(today)+'<h3>Meine Projekte</h3>'+projects.filter(p=>p.memberIds?.includes(actor)||rows.some(r=>r.p.id===p.id)).map(p=>'<div class="nb-data-row">'+projectLink(p.id)+'</div>').join('')+'</aside></div></div>';
 }
 function companyProjectPicker(key,title){
  return stBtn('pickProject',(title?e(title):key.startsWith('template-')?'Anwenden':'Im Projekt öffnen')+'<span aria-hidden="true">'+icon('right')+'</span>',key,'nb-picker');
@@ -6143,6 +6176,30 @@ function approvalBody(i) {
     (charter?'':'<dl>'+related('Quell-Items',[...predecessors])+related('Ziel-Items',[...outgoing,i.gatedItemId])+'</dl>')+
     approvalHistory(i)+'</details></section>';
 
+}
+function dependencyHint(item){
+ if(item.status==='done')return '';
+ const plan=openPlan(project()),prior=plan.upstream(item.id),next=plan.downstream(item.id);
+ if(!prior.length&&!next.length&&!plan.missing.has(item.id)&&item.status!=='blocked')return '';
+ const date=itemDueDate(item);
+ const row=(entry,up)=>{
+  const owner=activeApprovalStep(current.data,entry)?.personId||entry.assignee||entry.responsible||entry.projectLead;
+  const due=itemDueDate(entry),conflict=date&&due&&(up?due>date:due<date);
+  return '<div class="flow-source">'+b(e(entry.title),'item','data-id="'+e(entry.id)+'"','text-button')+
+   '<small>'+e([owner?name(owner):'Nicht zugewiesen',due&&formatDate(due),conflict&&'Termin prüfen'].filter(Boolean).join(' / '))+'</small></div>';
+ };
+ const group=(entries,up)=>{
+  if(!entries.length)return '';
+  const count=(up?plan.before:plan.after).get(item.id).size;
+  const lines=entries.map(i=>row(i,up));
+  return '<div><strong>'+(up?'Wartet auf':'Davon abhängig')+'</strong>'+lines[0]+
+   (lines.length>1?'<details><summary>'+ (lines.length-1)+' weitere</summary>'+lines.slice(1,count).join('')+
+    (lines.length>count?'<small>Indirekt</small>'+lines.slice(count).join(''):'')+'</details>':'')+'</div>';
+ };
+ return '<section class="flow-hint" aria-label="Offene Abhängigkeiten">'+
+  (plan.missing.has(item.id)?'<strong>Erforderliche Freigabe fehlt</strong>':'')+
+  (item.status==='blocked'&&!prior.length&&!plan.missing.has(item.id)?'<strong>Blockiert ohne offenen Vorgänger</strong>':'')+
+  group(prior,true)+group(next,false)+'</section>';
 }
 function dependencyFields(item,editable) {
   const links=project().links;
@@ -7439,7 +7496,7 @@ function itemModal(id) {
     (canCreateProjectItem(current.data,project(),actor)?b('Archivieren','archive-item','data-id="'+e(i.id)+'"','text-button'):'')+'</footer>':'';
   showModal(i.title,tabs+'<div class="detail-layout"><div class="item-meta" data-item-state="'+e(i.status)+'">'+itemHeaderFields(i,editable,assignmentAllowed)+
     (editable?'':'<p class="muted item-access-note">Nur ansehen</p>')+'</div>'+
-    '<div class="detail-main">'+warning+sprintClosure+approval+
+    '<div class="detail-main">'+dependencyHint(i)+warning+sprintClosure+approval+
     (i.type==='deliverable'?linkedApproval:'')+
     (i.type==='charter'?charterGateways(i):'')+(i.type==='increment'?incrementDoneTemplate(i,editable):'')+
     form+noteBacklinks(i)+stItem(i)+(['task','work_package'].includes(i.type)&&!project().closedAt?'<details class="item-disclosure item-time"><summary>Zeit buchen</summary>'+b(myTimer()?'Timer anzeigen':'Timer starten','timer-item','data-id="'+e(i.id)+'"','button')+bookingForm('time',i.id)+'</details>':'')+(showApprovalWithWork&&i.type!=='deliverable'?linkedApproval:'')+advanced+'</div>'+notice+'</div>'+footer+controls,true,heading+stBtn('expandItem',icon('arrows-fullscreen'),'','nb-expand','Detailansicht vergrößern'));

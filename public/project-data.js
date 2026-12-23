@@ -676,9 +676,15 @@ export const proposition={
 export function demoPlans(data){
  for(const p of data.projects){
   const scrum=p.method==='agile';
-  const pages=scrum?['Backlog','Kanban','Canvas','notes','risks','Dashboard']:['Canvas','Kanban','Gantt','notes','finances','risks','Dashboard'];
-  const labels={Canvas:'Grid',notes:'Teamnotizen',finances:'Budget',Dashboard:'Projektübersicht',risks:'Risiken'};
+  const pages=scrum?['Backlog','Kanban','Canvas','notes','risks','Dashboard','summary']:['Canvas','Kanban','Gantt','notes','finances','risks','Dashboard','summary'];
+  const labels={summary:'Management Summary',Canvas:'Grid',notes:'Teamnotizen',finances:'Budget',Dashboard:'Projektübersicht',risks:'Risiken'};
   p.modules=pages.map(type=>({type,id:type,title:labels[type]||type,scope:'',folder:'',views:type==='notes'?[]:['native']}));
+  if(!scrum){
+   const work=p.items.find(i=>i.id==='portal');
+   if(work)work.activity=['Arbeitspaket angelegt','Termin festgelegt','Umsetzung begonnen'].map((action,j)=>({
+    action,actor:'amir',at:new Date(Date.now()-(3-j)*3600000).toISOString()
+   }));
+  }
   const titles=scrum?['Retourenlabel per QR-Code','Abholung im Kundenkonto buchen','Teilrückerstattung anzeigen','Umtausch statt Erstattung anbieten','Barcode im Store scannen','Rückgabegrund auswerten','Lieferstatus synchronisieren','Dubletten erkennen','Mobile Ansicht testen','Barrierefreiheit prüfen','Erstattung bestätigen','Retourenquote im Dashboard zeigen']:
    ['Pilotfilialen auswählen','Verkaufsflächen vermessen','Materialmuster prüfen','Ladenbau beauftragen','Lieferfenster abstimmen','Kassensystem testen','Team vor Ort schulen','Pressebilder abnehmen','Sortiment einpflegen','Schaufenster einrichten','Eröffnungsaktion planen','Kundenfeedback auswerten'];
   const epic=p.items.find(i=>i.type==='epic'),sprint=p.items.find(i=>i.type==='sprint');
@@ -710,4 +716,77 @@ export function demoChoices(){
  return '<section class="jp-demo"><div class="jp-kicker">Interaktive Demo</div><h1>Wo möchtest du anfangen?</h1><div class="jp-options">'+paths.map(([url,label,name,copy,cta],j)=>
  '<a href="/demo/spielen?'+(url?'project='+url:'setup=1')+'"><div aria-hidden="true" class="jp-art art-'+j+'"><i></i><i></i><i></i><i></i></div><div class="jp-kicker">'+label+'</div><h2>'+name+'</h2><p>'+copy+'</p><strong>'+cta+' →</strong></a>').join('')+
  '</div><p>Die Demo verwendet Beispieldaten und verschickt keine E-Mails. Beim Schließen oder nach 30 Minuten Inaktivität endet die Sitzung.</p></section>';
+}
+
+// Index the same three prerequisite types checked at completion.
+// Paths end at completed work. Dates are observations, never rescheduled here.
+export function openPlan(project){
+ const byId=new Map(project.items.filter(i=>!i.archivedAt).map(i=>[i.id,i]));
+ const before=new Map(),after=new Map(),missing=new Set();
+ function connect(source,target,approval=false){
+  const from=byId.get(source),to=byId.get(target);
+  if(!to||to.status==='done'||source===target)return;
+  if(!from){if(approval)missing.add(target);return}
+  if(approval?from.approval?.decision==='approved':from.status==='done')return;
+  if(!before.has(target))before.set(target,new Set());
+  if(!after.has(source))after.set(source,new Set());
+  before.get(target).add(from);
+  after.get(source).add(to);
+ }
+ for(const l of project.links||[])if(l.type==='blocks')connect(l.source,l.target);
+ for(const i of byId.values()){
+  for(const id of i.requiredApprovalIds||[])connect(id,i.id,true);
+  if(i.type==='milestone')for(const id of i.deliverableIds||[])connect(id,i.id);
+ }
+ function chain(id,index){
+  const found=new Set([id]),queue=[id],result=[];
+  for(const key of queue)for(const item of index.get(key)||[]){
+   if(found.has(item.id))continue;
+   found.add(item.id);queue.push(item.id);result.push(item);
+  }
+  return result;
+ }
+ return {before,after,missing,upstream:id=>chain(id,before),downstream:id=>chain(id,after)};
+}
+
+export function reviewState(data,item,plan){
+ if(item.archivedAt||item.status==='done'||item.approval?.decision!=='pending')return null;
+ const person=activeApprovalStep(data,item)?.personId;
+ if(!person)return null;
+ return {person,ready:!plan.before.has(item.id)&&!plan.missing.has(item.id)};
+}
+
+export function recentWork(items,now){
+ const changes=[];
+ for(const item of items){
+  if(item.archivedAt)continue;
+  const events=[...(item.activity||[]),...(item.approval?.history||[]),...(item.risks||[]).map(r=>({...r,action:'Risiko gemeldet'}))];
+  for(const event of events){
+   const at=Date.parse(event.at);
+   if(!Number.isFinite(at)||at>now||at<now-7*86400000)continue;
+   const action=({approved:'Freigegeben',review_requested:'Prüfung angefordert',changes_requested:'Nacharbeit angefordert'})[event.decision]||event.action;
+   if(action)changes.push({item,action,at});
+  }
+ }
+ return changes.sort((a,b)=>b.at-a.at);
+}
+
+export function myFocus(data,projects,actor,today){
+ const rows=[];
+ for(const p of projects){
+  if(p.closedAt)continue;
+  const plan=openPlan(p);
+  for(const item of p.items){
+   if(item.archivedAt||item.status==='done'||item.approval?.decision==='approved')continue;
+   const review=reviewState(data,item,plan);
+   if(review?.person!==actor&&![item.assignee,item.responsible,item.projectLead].includes(actor))continue;
+   const due=item.dueOn||item.endsOn;
+   const decision=review?.person===actor&&review.ready;
+   const waiting=plan.before.get(item.id)?.values().next().value;
+   const blocked=!!waiting||plan.missing.has(item.id)||item.status==='blocked';
+   const rank=decision?0:due&&due<today?1:due===today?2:blocked?3:4;
+   rows.push({p,item,due,rank,decision,blocked,waiting});
+  }
+ }
+ return rows.sort((a,b)=>a.rank-b.rank||(a.due||'z').localeCompare(b.due||'z'));
 }
