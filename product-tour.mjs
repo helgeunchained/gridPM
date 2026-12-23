@@ -1,0 +1,78 @@
+// Public feature catalogue. Screen captures use only the demo workspace.
+export const shots={
+ setup:'Projekteinrichtung mit Checkliste und Modulauswahl für Classic',
+ scrum:'Modulauswahl für ein Scrum-Projekt',
+ grid:'Abhängigkeiten zwischen Arbeitspaketen, Freigaben und Ergebnissen im Grid',
+ gantt:'Zeitplan mit verknüpften Arbeitspaketen und Terminen',
+ board:'Die Arbeitspakete des Filialstarts nach Status',
+ kanban:'Stories und Aufgaben im Sprint',
+ backlog:'Product Backlog und laufender Sprint des Retourenportals',
+ companies:'Unternehmen und ihre Organigramme',
+ org:'Leitung und Teams im Organigramm',
+ resources:'Kapazitätsplanung mit Wochenstunden und Auslastung',
+ workflows:'Vorlage für die Freigabe eines CRM-Mailings',
+ chat:'Optionaler Projektkanal mit Teamliste',
+ notes:'Besprechungsnotizen zur Pilotphase mit eigener Seitenleiste',
+ summary:'Fortschritt und offene Punkte im Projektüberblick',
+ risks:'Lieferverzögerung mit Bezug zum Arbeitspaket',
+ timer:'Zeiterfassung direkt über dem Projektplan',
+ agents:'Agent mit Projektkontext neben dem Grid',
+ budget:'Einstieg in die Projektkalkulation',
+ library:'Modulbibliothek mit verfügbaren Projektbausteinen'
+};
+export const tours=[
+ ['projektstart','Projektstart','Geführt oder selbst einrichten','stars','setup','library','Wie viel Planung braucht dein Projekt?',
+ 'Starte mit dem Namen und einem kurzen Ziel. Du kannst im Assistenten zurückspringen oder mit deinen bisherigen Antworten selbst weitermachen.',
+ ['Wähle Classic oder Scrum.','Ergänze nur die Module, die du jetzt brauchst.','Wähle dein Team oder beginne allein.']],
+ ['classic','Classic','Vom Auftrag zum Terminplan','diagram-3','gantt','grid','Was muss vor der Eröffnung fertig sein?',
+ 'Lege im Grid Arbeitspakete an und verbinde sie mit Freigaben und Meilensteinen. Im Gantt siehst du die Termine derselben Arbeitspakete.',
+ ['Halte das Ziel im Projektauftrag fest.','Lege das erste Arbeitspaket direkt auf der Karte an.','Prüfe, welche Termine voneinander abhängen.']],
+ ['agile','Scrum','Produktziel, Stories und Sprints','kanban','scrum','backlog','Was kommt in den nächsten Sprint?',
+ 'Starte mit dem Backlog. Ergänze Kanban für die Umsetzung oder das Grid für die Zusammenhänge zwischen den Aufgaben.',
+ ['Wähle Scrum und Backlog bei der Anlage.','Schreibe die erste User Story vom Projektauftrag aus.','Ordne Stories einem Sprint zu.']],
+ ['canvas','Grid','Aufgaben und Abhängigkeiten','grid','grid','board','Was hält die Freigabe auf?',
+ 'Auf der freien Arbeitsfläche siehst du, welches Ergebnis noch auf eine Entscheidung wartet. Verbinde die Karten in der Reihenfolge, in der dein Team arbeitet.',
+ ['Doppelklicke auf eine freie Stelle.','Gib Titel, Verantwortung und Termin direkt auf der Karte ein.','Hänge mit dem Plus die nächste Karte an.']],
+ ['kanban','Kanban','Derselbe Plan nach Status','kanban','board','kanban','Welche Aufgaben sind gerade in Arbeit?',
+ 'Wechsle vom Grid ins Board. In Classic siehst du die Arbeitspakete, in Scrum kannst du dich auf einen Sprint konzentrieren.',
+ ['Filtere nach Zuständigkeit.','Ziehe eine Karte in die nächste Spalte.','Öffne ihre Details für weitere Angaben.']],
+ ['backlog','Backlog','Prioritäten und Sprintplanung','inbox','backlog','kanban','Was lässt sich als Nächstes liefern?',
+ 'Ordne die Stories im Product Backlog. Neben der Liste bleibt sichtbar, was im laufenden Sprint bereits eingeplant ist.',
+ ['Lege eine User Story an.','Verschiebe sie an die passende Position.','Plane sie im Sprint ein und verfolge den Stand im Board.']],
+ ['notizen','Notizen','Besprechungen und Entscheidungen','file-earmark-text','notes','library','Wo steht die letzte Entscheidung?',
+ 'Lege für jede Teamrunde eine Seite im Notizbuch an. Die Seitenliste lässt sich unabhängig vom Projektmenü einklappen.',
+ ['Ergänze das Modul Notizen.','Lege eine Seite für das Meeting an.','Tippe / für weitere Blöcke.']],
+ ['risiken','Risiken','Verzögerungen am Arbeitspaket','shield-check','risks','grid','Was passiert, wenn die Lieferung ausfällt?',
+ 'Melde das Risiko direkt am betroffenen Arbeitspaket. In der Risikoansicht bleiben Beschreibung, möglicher Zeitverlust und Bezug zur Aufgabe zusammen.',
+ ['Öffne die Karte im Grid.','Beschreibe den Engpass und schätze die Verzögerung.','Schließe das Risiko nach der Klärung.']],
+ ['budget','Budget','Kalkulation nach Bedarf','wallet2','budget','summary','Wie viel darf das Projekt kosten?',
+ 'Aktiviere das Budget bei der Einrichtung oder füge es später als Modul hinzu. Im Projektauftrag kannst du den finanziellen Rahmen festhalten.',
+ ['Öffne Budget in der Seitenleiste.','Lege eine Projektkalkulation an.','Ergänze weitere Versionen bei geänderten Annahmen.']],
+ ['zeiterfassung','Zeiterfassung','Timer und Buchungsliste','stopwatch','timer','board','Woran hast du gerade gearbeitet?',
+ 'Starte den Timer über die obere Leiste. Er bleibt beim Wechsel der Ansicht erreichbar. Du kannst die Zeit auch erst später einer Aufgabe zuordnen.',
+ ['Wähle eine eigene Aufgabe oder starte ohne Zuordnung.','Pausiere oder stoppe den Timer.','Ergänze bei Bedarf einen Kommentar und prüfe die Buchung in der Liste.']],
+ ['organisationen','Organisationen','Unternehmen und Teams','diagram-3','companies','org','Wer gehört zu welchem Team?',
+ 'Öffne ein Unternehmen und lege darin ein Organigramm an. Du kannst eine Stelle bereits benennen, bevor feststeht, wer sie übernimmt.',
+ ['Wähle das Unternehmen.','Tippe den Namen der ersten Stelle ein.','Mit Enter legst du direkt die nächste Karte an.']],
+ ['ressourcen','Ressourcen','Kapazität und Auslastung','people','resources','org','Wer hat Zeit für die nächste Aufgabe?',
+ 'Vergleiche geplante Arbeit mit den hinterlegten Wochenstunden. Im Organigramm siehst du, zu welchen Teams die Personen gehören.',
+ ['Wähle Woche oder Monat.','Prüfe die Auslastung.','Öffne das Profil für Kompetenzen und Projekte.']],
+ ['workflows','Workflows','Abläufe wiederverwenden','diagram-3','workflows','grid','Muss jede Freigabe neu geplant werden?',
+ 'Ein wiederkehrender Ablauf lässt sich als Vorlage speichern. So bleiben die Verbindungen zwischen den Schritten beim nächsten Projekt erhalten.',
+ ['Gruppiere die zusammengehörigen Karten.','Speichere die Gruppe als Workflow.','Verwende die Vorlage im nächsten Grid.']],
+ ['agenten','Agenten','Fragen und regelmäßige Prüfungen','stars','agents','summary','Was braucht heute deine Aufmerksamkeit?',
+ 'Öffne den Agenten direkt am Grid oder an einem Block. Für wiederkehrende Prüfungen kannst du einen Job entwerfen. Antworten hängen vom eingerichteten Modell ab.',
+ ['Beschreibe die gewünschte Prüfung.','Prüfe Umfang und Ausführung im Entwurf.','Aktiviere den Job, wenn alles passt.']],
+ ['projektchat','Projektchat','Optionaler Kanal für das Team','chat','chat','notes','Welche Rückfrage gehört zur Aufgabe?',
+ 'Kommentiere direkt am Item. Wenn das Team einen eigenen Projektkanal braucht, ergänzt ihr den Chat über die Modulbibliothek.',
+ ['Füge den Chat bei Bedarf hinzu.','Erwähne Teammitglieder mit @.','Verlinke Aufgaben mit #.']],
+ ['api','API und Integrationen','Externe Dienste','braces',null,null,'Externe Dienste verbinden','Eine öffentliche API und weitere Anbindungen sind geplant. Umfang und Termine sind offen.',[]],
+ ['mcp','MCP','Externe KI-Werkzeuge','plug',null,null,'Eigene KI-Werkzeuge einbinden','Eine MCP-Schnittstelle ist geplant. Umfang und Termine sind offen.',[]]
+];
+export function tourLink(slug){
+ if(slug==='projektstart')return '/demo/spielen?setup=1';
+ if(['organisationen','ressourcen','workflows','projektchat','api','mcp'].includes(slug))return '/demo';
+ if(['agile','backlog'].includes(slug))return '/demo/spielen?project=portal-scrum&view=Backlog';
+ const view=({classic:'Gantt',kanban:'Kanban',notizen:'notes',risiken:'risks',budget:'finances'})[slug]||'Canvas';
+ return '/demo/spielen?project=launch&view='+view+'&module='+view;
+}
