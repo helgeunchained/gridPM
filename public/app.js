@@ -3,7 +3,7 @@ import {focusMs,focusTimer,timerElapsed,timerChoices,classicEntries,paperOrder,p
 import {references,splitReferences} from './bot-references.js';
 import {weekOf,capacity,hours,effortParts,skillForecast,estimatedSkills} from './capacity.js';
 import {projectEvents,unreadCount,changeInbox} from './inbox.js';
-import {openPlan,reviewState as pendingReview,recentWork,myFocus} from './project-data.js';
+import {deliveryAlerts,deliveryImpact,openPlan,reviewState as pendingReview,recentWork,myFocus} from './project-data.js';
 import {createInbox} from './inbox-view.js';
 import { assetBrowser,assetLibraries,libraryQuery,localLibrary,assetTree } from './asset-browser.js';
 import { mountWorkflowBuilder } from './workflow-builder.js';
@@ -4888,7 +4888,7 @@ function stRegister(risk){
  }).join('')+
  (!shown.length?'<p class="muted">'+(risk?'Keine Risiken in dieser Auswahl. Risiken kannst du direkt am Item melden.':'Keine Anforderungen in dieser Auswahl.')+'</p>':'')+'</div>';
  const r=selected;
- const detail=!r?'':risk?'<small>'+icon('alert')+' Risiko</small><p>'+e(r.text)+'</p>'+field('Gemeldet von',name(r.by))+field('Potenzieller Verzug',r.delay+' Tage')+field('Früheste Lieferung',r.date?formatDate(r.date):'—')+itemLink(r.item)+stBtn('resolve',r.resolved?'Wieder öffnen':'Risiko schließen',r.id):
+ const detail=!r?'':risk?'<small>'+icon('alert')+' Risiko</small><p>'+e(r.text)+'</p>'+field('Gemeldet von',name(r.by))+field('Potenzieller Verzug',r.delay+' Tage')+field('Früheste Lieferung',r.date?formatDate(r.date):'—')+itemLink(r.item)+(!r.resolved&&(r.delay||r.date)?deliveryList(deliveryImpact(project(),r.item,r)):'')+stBtn('resolve',r.resolved?'Wieder öffnen':'Risiko schließen',r.id):
  '<small>Anforderung A-'+String(stReq().indexOf(r)+1).padStart(3,'0')+'</small><strong>'+e(r.title)+'</strong><p>'+e(r.text)+'</p>'+field('Priorität',r.priority)+field('Status',r.status)+field('Teilprojekt',stPartName(r.scope))+
  (r.person?stBtn('person','Angefordert von　'+e(name(r.person)),r.person):'')+'<strong>Abnahmekriterien</strong><p class="nb-criteria">'+e(r.accept||'Noch offen')+'</p><strong>Verknüpfte Items</strong>'+stLinks(r).map(i=>itemLink(i)).join('')+
  (stEdit()?stBtn('req','Bearbeiten und verknüpfen',r.id):'');
@@ -4994,6 +4994,13 @@ function stSummary(){
  const changes=recentWork(all,Date.now());
  const work=all.filter(i=>!projectAnchor(i)&&!['budget','stakeholders'].includes(i.type)),done=work.filter(i=>i.status==='done').length;
  const risks=stRisk().filter(r=>!r.resolved&&(!scope||r.item.subprojectId===scope));
+ const deliveries=risks.filter(r=>r.delay||r.date).map(r=>deliveryImpact(p,r.item,r,plan));
+ const milestoneStatus=i=>{
+  const dates=deliveries.flatMap(d=>d.targets.filter(t=>t.item.id===i.id&&t.forecast).map(t=>t.forecast)).sort();
+  return row(itemLink(i),dates.length?'Plan '+formatDate(itemDueDate(i))+' / frühestens '+formatDate(dates.at(-1)):formatDate(itemDueDate(i)));
+ };
+ const warnings=deliveries.map(d=>'<div class="delivery-note">'+
+  stBtn('viewrisk',e(d.risk.text),d.risk.id)+'<small>'+e(deliveryLabel(d))+'</small>'+itemLink(d.source)+deliveryList(d)+'</div>').join('');
  const attention=work.filter(i=>i.status!=='done'&&(i.status==='blocked'||itemOverdue(i)||plan.missing.has(i.id)));
  const impact=i=>{
   const count=plan.downstream(i.id).length;
@@ -5033,8 +5040,8 @@ function stSummary(){
  '</section><section>'+(showBudget?'<h3>Budget</h3>'+row('Ist-Kosten',money(budget.actual))+bar(budget.actual,limit)+
  (limit>0?row(budget.actual>limit?'Überschreitung':'Verbleibend',money(Math.abs(limit-budget.actual))):empty('Kein Budget festgelegt.'))+
  (costs.length?'<details class="flow-fold"><summary>Größte Kostenpositionen</summary>'+costs.map(([i,n])=>row(itemLink(i),money(n))).join('')+'</details>':''):'')+
- '<h3>Meilensteine</h3>'+(milestones.map(i=>row(itemLink(i),formatDate(itemDueDate(i)))).join('')||empty('Keine offenen Meilensteine.'))+
- '<h3>Offene Risiken</h3>'+(risks.map(r=>row(stBtn('viewrisk',e(r.text),r.id),itemLink(r.item))).join('')||empty('Keine offenen Risiken.'))+'</section></div></div>';
+ '<h3>Meilensteine</h3>'+(milestones.map(milestoneStatus).join('')||empty('Keine offenen Meilensteine.'))+
+ '<h3>Offene Risiken</h3>'+((warnings+risks.filter(r=>!r.delay&&!r.date).map(r=>row(stBtn('viewrisk',e(r.text),r.id),itemLink(r.item))).join(''))||empty('Keine offenen Risiken.'))+'</section></div></div>';
 }
 function stDesktop(){
  const today=dashboardDayFormat.format(new Date());
@@ -5045,6 +5052,14 @@ function stDesktop(){
  const rows=myFocus(current.data,projects,actor,today);
  const shown=rows.filter(({rank,due,decision})=>filter==='focus'?rank<4:filter==='all'||(filter==='approval'?decision:due&&due<=(filter==='today'?today:end)));
  const link=(p,i)=>entityLink(i.title,{itemId:i.id,projectId:p.id});
+ const signals=filter==='focus'?projects.flatMap(p=>deliveryAlerts(current.data,p,actor).filter(d=>!d.risk.resolved).map(d=>({...d,p}))):[];
+ const cards=signals.sort((a,b)=>Date.parse(b.risk.changes?.at(-1)?.at||b.risk.at)-Date.parse(a.risk.changes?.at(-1)?.at||a.risk.at)).map(({p,item,risk,mine,lead})=>{
+  const impact=deliveryImpact(p,item,risk);
+  const affected=lead?impact.targets.find(t=>t.item.type==='milestone')?.item||mine:mine;
+  return '<div class="delivery-note"><strong>'+icon('alert')+' '+e(risk.text)+'</strong><small>'+e(p.title)+' / '+e(deliveryLabel(impact,affected))+'</small>'+
+    '<div>'+link(p,item)+(affected?' → '+link(p,affected):'')+'</div></div>';
+ });
+ const alerts=cards.slice(0,1).join('')+(cards.length>1?'<details class="flow-fold"><summary>Weitere Terminrisiken ('+(cards.length-1)+')</summary>'+cards.slice(1).join('')+'</details>':'');
  const task=({p,item,due,decision,waiting,blocked})=>{
   const label=decision?'Freigabe prüfen':item.status==='blocked'?'Blockiert':blocked?'Wartet':due===today?'Heute fällig':'';
   return '<div class="st-task flow-task"><div>'+link(p,item)+(label?'<strong>'+label+'</strong>':'')+'</div>'+
@@ -5052,11 +5067,11 @@ function stDesktop(){
     (waiting?' / Wartet auf '+link(p,waiting):'')+'</small></div>';
  };
  const events=projects.flatMap(p=>dashboardCalendarEvents(p).filter(a=>a.day===today&&(!a.attendeeIds?.length||a.attendeeIds.includes(actor)))).sort((a,b)=>a.startsAt.localeCompare(b.startsAt));
- return '<div class="st-desk nb-desk"><div class="st-byline">'+avatar(actor)+'<strong>'+e(name(actor))+'</strong>'+b('Profil und Einstellungen','account','','text-button')+'</div>'+
+ return '<div class="st-desk nb-desk"><div class="st-byline">'+avatar(actor)+(demoSession&&!demoPreview?'<select id="actor" aria-label="Demo-Person wechseln" title="Demo-Person wechseln">'+stOptions(current.data.people.map(p=>[p.id,p.name]),actor)+'</select>':'<strong>'+e(name(actor))+'</strong>')+b('Profil und Einstellungen','account','','text-button')+'</div>'+
  (myTimer()?stBtn('timer',icon('clock')+' Timer　<span data-elapsed>'+elapsedTime(myTimer())+'</span>'):'')+
  '<div class="nb-columns-desk"><section><div class="st-tabs">'+[['focus','Im Fokus'],['today','Heute'],['week','7 Tage'],['approval','Freigaben'],['all','Alle']].map(([k,t])=>stBtn('deskFilter',t,k,k===filter?'active':'')).join('')+'</div>'+
  (filter==='focus'?'<small class="flow-context">Deine Freigaben, fällige Aufgaben und Blockaden</small>':'')+
- (shown.map(task).join('')||'<p class="muted">'+(rows.length?'Keine Aufgaben in dieser Auswahl. '+stBtn('deskFilter','Alle anzeigen','all'):'Keine offenen Aufgaben.')+'</p>')+
+ alerts+(shown.map(task).join('')||(alerts?'':'<p class="muted">'+(rows.length?'Keine Aufgaben in dieser Auswahl. '+stBtn('deskFilter','Alle anzeigen','all'):'Keine offenen Aufgaben.')+'</p>'))+
  '</section><aside><h3>Mein Tag am '+formatDate(today)+'</h3>'+(events.length?events.map(a=>'<p>'+dashboardClockFormat.format(new Date(a.startsAt))+'　'+e(a.title)+'</p>').join(''):'<p class="muted">Heute keine Termine.</p>')+
  dayTimes(today)+'<h3>Meine Projekte</h3>'+projects.filter(p=>p.memberIds?.includes(actor)||rows.some(r=>r.p.id===p.id)).map(p=>'<div class="nb-data-row">'+projectLink(p.id)+'</div>').join('')+'</aside></div></div>';
 }
@@ -5703,10 +5718,18 @@ document.addEventListener('click',async ev=>{
   const picker=target?'<input type="hidden" name="itemId" value="'+e(id)+'"><small>'+e(target.title)+'</small>':
    stField('Item','<select name="itemId" required>'+stOptions([['','Item auswählen'],...items().map(i=>[i.id,i.title])],'')+'</select>');
   stPop('Risiko melden',stForm('risk',picker+stField('Kurzbeschreibung','<textarea name="text" maxlength="2000" rows="3" required></textarea>')+
-   '<details class="ux-dates"><summary>Auswirkung auf Termine</summary>'+stText('Verzug in Tagen','delay','','type="number" min="0" max="9999"')+stText('Früheste Lieferung','date','','type="date"')+'</details>','Risiko melden'));
+   '<details class="ux-dates"><summary>Auswirkung auf Termine</summary>'+stText('Verzug in Kalendertagen','delay','','type="number" min="0" max="9999"')+stText('Früheste Lieferung','date','','type="date"')+'<small>Ein Lieferdatum hat Vorrang vor der Tagesangabe. Plandaten bleiben unverändert.</small></details>','Risiko melden'));
   document.querySelector('#st-popup '+(target?'textarea':'select')).focus();return;
  }
- case 'resolve':return stSend('risk',{resolve:id,itemId:stRisk().find(a=>a.id===id).item.id},true);
+ case 'resolve':{
+  const risk=stRisk().find(r=>r.id===id);
+  if(!risk||btn.disabled)return;
+  btn.disabled=true;
+  try{
+   if(await stSend('risk',{resolve:id,itemId:risk.item.id},true))notify(risk.resolved?'Risiko wieder geöffnet.':'Risiko geschlossen.','success');
+  }finally{btn.disabled=false}
+  return;
+ }
  case 'links':{
   const i=items().find(i=>i.id===id);
   return stPop('Anforderungen verknüpfen',stForm('links','<strong>'+e(i.title)+'</strong>'+stSelect('Teilprojekt','scope',stPartOptions(),i.subprojectId)+
@@ -5856,6 +5879,7 @@ document.addEventListener('submit',async ev=>{
     delete fields.clock;
    }
    ok=['requirement','job','report'].includes(op)&&id?await update({action:'studio',op,...fields},Number(form.dataset.revision||current.revision),false):await stSend(op,fields);
+   if(ok&&op==='risk'){studioTab='';studioPick=items().find(i=>i.id===fields.itemId)?.risks?.at(-1)?.id||''}
    if(ok&&op==='requirement'){studioTab='';studioPick=id||stReq().at(-1).id}
    if(ok&&!form.blockSource&&['job','report'].includes(op))setAgentTab('jobs');
   }
@@ -6177,10 +6201,41 @@ function approvalBody(i) {
     approvalHistory(i)+'</details></section>';
 
 }
+function deliveryLabel(impact,target){
+ const {risk,due,earliest}=impact;
+ const specific=target&&impact.targets.find(t=>t.item.id===target.id);
+ const milestone=impact.targets.find(t=>t.forecast&&t.item.type==='milestone');
+ const focus=specific||milestone;
+ return [risk.delay?risk.delay+(risk.delay===1?' Tag':' Tage')+' Verzug':'',
+  earliest?(risk.date?'Lieferung frühestens ':'Termin geschätzt ')+formatDate(earliest):'',
+  !target&&due?'Plan '+formatDate(due):'',
+  focus?.forecast?(specific?'Folgetermin frühestens ':focus.item.title+' frühestens ')+formatDate(focus.forecast):focus?.unknown?'Termin prüfen':''
+ ].filter(Boolean).join(' / ');
+}
+function deliveryList(impact){
+ const {targets}=impact;
+ if(!targets.length)return '';
+ return '<details class="delivery-path"><summary>'+targets.length+(targets.length===1?' Folgetermin':' Folgetermine')+' prüfen</summary>'+
+  targets.map(({item,date,forecast,unknown})=>'<div class="flow-source">'+itemLink(item)+'<small>'+
+   e([date?'Plan '+formatDate(date):'Kein Termin',forecast?'frühestens '+formatDate(forecast):unknown?'Dauer oder Termin offen':''].filter(Boolean).join(' / '))+'</small></div>').join('')+
+  '<small>Schätzung je Meldung in Kalendertagen. Weitere Engpässe sind nicht eingerechnet. Der Plan bleibt unverändert.</small></details>';
+}
+function deliveryHint(item,plan,prior){
+ const deliveries=[item,...prior].flatMap(source=>(source.risks||[]).filter(r=>!r.resolved&&(r.delay||r.date)).map(r=>{
+  const impact=deliveryImpact(project(),source,r,plan);
+  const own=source.id===item.id;
+  return '<div class="delivery-note"><strong>'+icon('alert')+' Termin prüfen</strong>'+
+    '<div>'+e(r.text)+'</div><small>'+e(deliveryLabel(impact,own?null:item))+'</small>'+
+    (own?deliveryList(impact):'<div>Auslöser '+itemLink(source)+'</div>')+
+    stBtn('viewrisk','Risiko öffnen',r.id,'delivery-action')+'</div>';
+ }));
+ return deliveries.join('');
+}
 function dependencyHint(item){
  if(item.status==='done')return '';
  const plan=openPlan(project()),prior=plan.upstream(item.id),next=plan.downstream(item.id);
- if(!prior.length&&!next.length&&!plan.missing.has(item.id)&&item.status!=='blocked')return '';
+ const notice=deliveryHint(item,plan,prior);
+ if(!notice&&!prior.length&&!next.length&&!plan.missing.has(item.id)&&item.status!=='blocked')return '';
  const date=itemDueDate(item);
  const row=(entry,up)=>{
   const owner=activeApprovalStep(current.data,entry)?.personId||entry.assignee||entry.responsible||entry.projectLead;
@@ -6196,10 +6251,10 @@ function dependencyHint(item){
    (lines.length>1?'<details><summary>'+ (lines.length-1)+' weitere</summary>'+lines.slice(1,count).join('')+
     (lines.length>count?'<small>Indirekt</small>'+lines.slice(count).join(''):'')+'</details>':'')+'</div>';
  };
- return '<section class="flow-hint" aria-label="Offene Abhängigkeiten">'+
+ return '<section class="flow-hint" aria-label="Offene Abhängigkeiten">'+notice+
   (plan.missing.has(item.id)?'<strong>Erforderliche Freigabe fehlt</strong>':'')+
   (item.status==='blocked'&&!prior.length&&!plan.missing.has(item.id)?'<strong>Blockiert ohne offenen Vorgänger</strong>':'')+
-  group(prior,true)+group(next,false)+'</section>';
+  group(prior,true)+group(next,false)+(!demoPreview&&!project().closedAt&&!item.risks?.some(r=>!r.resolved)?stBtn('risk',icon('alert')+' Risiko melden',item.id,'delivery-action'):'')+'</section>';
 }
 function dependencyFields(item,editable) {
   const links=project().links;
@@ -7491,11 +7546,11 @@ function itemModal(id) {
   const showApprovalWithWork=!!linkedApproval;
   const advanced='<details class="item-disclosure item-advanced"><summary>Tags, Kosten und weitere Einstellungen</summary>'+
     itemHeaderTags(i,editable)+costsMarkup(i)+(showApprovalWithWork?'':linkedApproval)+'</details>';
-  const footer=editable||canCreateProjectItem(current.data,project(),actor)?'<footer class="item-footer">'+
+  const footer=editable?'<footer class="item-footer">'+
     (editable?'<span class="item-save-state muted" aria-live="polite"></span><button form="item-form" class="button primary">Details speichern</button>':'')+
-    (canCreateProjectItem(current.data,project(),actor)?b('Archivieren','archive-item','data-id="'+e(i.id)+'"','text-button'):'')+'</footer>':'';
+    (editable&&canCreateProjectItem(current.data,project(),actor)?b('Archivieren','archive-item','data-id="'+e(i.id)+'"','text-button'):'')+'</footer>':'';
   showModal(i.title,tabs+'<div class="detail-layout"><div class="item-meta" data-item-state="'+e(i.status)+'">'+itemHeaderFields(i,editable,assignmentAllowed)+
-    (editable?'':'<p class="muted item-access-note">Nur ansehen</p>')+'</div>'+
+    (editable?'':'<p class="muted item-access-note">Details schreibgeschützt</p>')+'</div>'+
     '<div class="detail-main">'+dependencyHint(i)+warning+sprintClosure+approval+
     (i.type==='deliverable'?linkedApproval:'')+
     (i.type==='charter'?charterGateways(i):'')+(i.type==='increment'?incrementDoneTemplate(i,editable):'')+
@@ -9484,6 +9539,8 @@ document.addEventListener('change', event=>{
     return;
   }
   if (el.id==='actor') {
+    const fromDesk=!!el.closest('.nb-desk');
+    if(fromDesk){page='desk';studioPanel=''}
     companyChatChannel=null;
     current.data.channels=[];
     current.data.messages=[];
@@ -9496,8 +9553,9 @@ document.addEventListener('change', event=>{
     }
     if(!demoSession)preferences.setItem('offspan-person',actor);
     current.notifications=[];current.inbox={};current.inboxRevision=0;
-    render();
-    pull(true).catch(()=>notify('Benachrichtigungen konnten nicht geladen werden.'));
+    if(fromDesk)app.innerHTML='<p class="loading">Arbeitsplatz wird geladen …</p>';
+    else render();
+    pull(true).catch(()=>{if(fromDesk){projectId=null;page='account';render()}notify('Profil konnte nicht geladen werden.')});
   }
 
 });

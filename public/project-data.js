@@ -1,3 +1,5 @@
+import {projectSchedule,scheduleDay,scheduleDate} from './schedule.js';
+
 export const charterApprovalWorkflowId = 'charter-sponsor';
 
 export const defaultApprovalWorkflows = [
@@ -699,9 +701,18 @@ export function demoPlans(data){
     item.canvasPositions={2:{x:52+(j%3)*390,y:1100+Math.floor(j/3)*220}};
     if(j%3)p.links.push({source:'example-'+(j-1),target:id,type:'blocks'});
    }
-   if(j===4)item.risks=[{id:'delivery',text:scrum?'Scanner-Testgerät fehlt noch.':'Die Spedition hat das Zeitfenster noch nicht bestätigt.',by:'lea',at:'2027-03-16T08:30:00Z',delay:3,resolved:false}];
+   if(!scrum&&[4,5].includes(j))item.startsOn=item.dueOn;
+   if(j===(scrum?4:9))item.risks=[{id:'delivery',text:scrum?'Scanner-Testgerät fehlt noch.':'Die Spedition hat das Zeitfenster noch nicht bestätigt.',by:'lea',at:new Date(Date.now()-86400000).toISOString(),delay:3,resolved:false}];
    p.items.push(item);
   });
+  if(!scrum){
+   p.deadline='2027-04-27';
+   const charter=p.items.find(i=>i.type==='charter');
+   if(charter)charter.deadline=p.deadline;
+   p.items.push({id:'store-opening',type:'milestone',title:'Filialeröffnung Hamburg',status:'todo',
+    assignee:'lea',dueOn:'2027-04-16',canvasPositions:{2:{x:1222,y:1320}}});
+   p.links.push({source:'example-5',target:'store-opening',type:'blocks'});
+  }
  }
  return data;
 }
@@ -760,7 +771,10 @@ export function recentWork(items,now){
  const changes=[];
  for(const item of items){
   if(item.archivedAt)continue;
-  const events=[...(item.activity||[]),...(item.approval?.history||[]),...(item.risks||[]).map(r=>({...r,action:'Risiko gemeldet'}))];
+  const events=[...(item.activity||[]),...(item.approval?.history||[]),...(item.risks||[]).flatMap(r=>[
+   {at:r.at,action:'Risiko gemeldet'},
+   ...(r.changes||[]).map(change=>({at:change.at,action:change.resolved?'Risiko geschlossen':'Risiko wieder geöffnet'}))
+  ])];
   for(const event of events){
    const at=Date.parse(event.at);
    if(!Number.isFinite(at)||at>now||at<now-7*86400000)continue;
@@ -789,4 +803,52 @@ export function myFocus(data,projects,actor,today){
   }
  }
  return rows.sort((a,b)=>a.rank-b.rank||(a.due||'z').localeCompare(b.due||'z'));
+}
+
+// A what-if scenario for one delivery. Never move committed dates or add
+// the same delay twice when a calendar date was also supplied.
+export function deliveryImpact(p,source,risk,plan=openPlan(p)){
+ const due=source.dueOn||source.endsOn;
+ const earliest=risk.date||(due&&risk.delay?scheduleDate(scheduleDay(due)+risk.delay):null);
+ const following=plan.downstream(source.id);
+ const scope=[source,...following];
+ const ids=new Set(scope.map(i=>i.id));
+ const scenario={items:scope.map(i=>({...i,requiredApprovalIds:i.requiredApprovalIds?.filter(id=>ids.has(id)),
+   deliverableIds:i.deliverableIds?.filter(id=>ids.has(id))})),
+  links:(p.links||[]).filter(l=>ids.has(l.source)&&ids.has(l.target))};
+ // Keep unrelated prerequisites out of this lower bound. Unknown durations
+ // must not turn into a concrete commitment.
+ function forecast(end){
+  scenario.items[0]={...scenario.items[0],startsOn:end,dueOn:end,endsOn:end,status:'in_progress'};
+  return projectSchedule(scenario,'0001-01-01').forecast;
+ }
+ const baseline=earliest&&due?forecast(due):null;
+ const estimate=earliest?forecast(earliest):null;
+ const targets=following.map(item=>{
+  const date=item.dueOn||item.endsOn;
+  const end=estimate?.get(item.id)?.end;
+  const before=baseline?.get(item.id)?.end;
+  const later=Number.isFinite(end)&&(!baseline||end>before);
+  return {item,date,forecast:later&&date&&end>scheduleDay(date)?scheduleDate(end):null,
+   unknown:!date||!Number.isFinite(end)||!!baseline&&!Number.isFinite(before)};
+ });
+ return {source,risk,due,earliest,targets};
+}
+
+export function deliveryAlerts(data,p,actor,plan=openPlan(p)){
+ if(p.closedAt||!actor||!canReadProject(data,p,actor))return [];
+ const lead=p.items.find(i=>i.type==='charter'&&!i.archivedAt)?.projectLead;
+ const owns=i=>[i.assignee,i.responsible,activeApprovalStep(data,i)?.personId].includes(actor);
+ const result=[];
+ for(const item of p.items){
+  if(item.archivedAt)continue;
+  for(const risk of item.risks||[]){
+   if(!risk.delay&&!risk.date)continue;
+   const targets=plan.downstream(item.id);
+   const mine=targets.find(owns);
+   if(actor!==lead&&!owns(item)&&risk.by!==actor&&!mine)continue;
+   result.push({item,risk,mine,lead:actor===lead});
+  }
+ }
+ return result;
 }

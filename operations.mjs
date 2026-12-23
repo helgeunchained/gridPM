@@ -1083,8 +1083,9 @@ export function studioChange(data,p,c,actor){
     if(c.resolve){
       const r=risks.find(x=>x.id===c.resolve);
       check(r&&(edit||r.by===actor),403,'Kein Zugriff.');r.resolved=!r.resolved;
+      (r.changes??=[]).push({at:new Date().toISOString(),by:actor,resolved:r.resolved});
     }else{
-      check(Number.isInteger(c.delay)&&c.delay>=0&&c.delay<=9999&&(!c.date||/^\d{4}-\d{2}-\d{2}$/.test(c.date)),400,'Zeitangabe prüfen.');
+      check(Number.isInteger(c.delay)&&c.delay>=0&&c.delay<=9999&&(!c.date||typeof c.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(c.date)&&Number.isFinite(Date.parse(c.date))&&new Date(c.date).toISOString().slice(0,10)===c.date),400,'Zeitangabe prüfen.');
       const text=str(c.text,2000);check(text,400,'Beschreibung fehlt.');
       risks.push({id:randomUUID(),text,delay:c.delay,date:c.date||'',by:actor,at:new Date().toISOString()});
     }
